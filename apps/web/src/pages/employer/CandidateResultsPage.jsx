@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MapPin, UserSquare2, GraduationCap, Briefcase, Sparkles } from "lucide-react";
 import { getEmployerMatches } from "@/services/matchService";
+import { getJobApplicants } from "@/services/applicationService";
 import Button from "@/components/ui/button/Button";
 import Card, { CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card/Card";
 import Badge from "@/components/ui/badge/Badge";
@@ -26,26 +27,33 @@ const ScoreBadge = ({ score }) => {
 };
 
 export default function CandidateResultsPage() {
+  const [searchParams] = useSearchParams();
+  const jobId = searchParams.get("jobId");
+  const isApplicant = Boolean(jobId);
+
   const [candidates, setCandidates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Ideally, desiredProfile would be passed in or loaded from state.
-  // For v1, we just pass an empty object to get general matches based on the employer's jobs.
   useEffect(() => {
     const fetchCandidates = async () => {
       try {
-        const data = await getEmployerMatches({});
-        setCandidates(data);
+        if (isApplicant) {
+          const data = await getJobApplicants(jobId);
+          setCandidates(data);
+        } else {
+          const data = await getEmployerMatches({});
+          setCandidates(data);
+        }
       } catch (err) {
-        setError(err.response?.data?.error || "Failed to load candidate matches.");
+        setError(err.response?.data?.error || (isApplicant ? "Failed to load job applicants." : "Failed to load candidate matches."));
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchCandidates();
-  }, []);
+  }, [jobId, isApplicant]);
 
   if (isLoading) {
     return (
@@ -58,8 +66,12 @@ export default function CandidateResultsPage() {
           <UserSquare2 className="h-10 w-10 text-white" />
         </motion.div>
         <div className="text-center">
-          <h2 className="text-xl font-semibold text-slate-800">AI is finding top candidates</h2>
-          <p className="mt-2 text-slate-500">Matching your job posts with professional profiles...</p>
+          <h2 className="text-xl font-semibold text-slate-800">
+            {isApplicant ? "Loading applicants..." : "AI is finding top candidates"}
+          </h2>
+          <p className="mt-2 text-slate-500">
+            {isApplicant ? "Fetching professionals who applied..." : "Matching your job posts with professional profiles..."}
+          </p>
         </div>
       </div>
     );
@@ -83,9 +95,13 @@ export default function CandidateResultsPage() {
         <div className="mb-4 rounded-full bg-slate-100 p-4">
           <UserSquare2 className="h-8 w-8 text-slate-400" />
         </div>
-        <h3 className="text-lg font-semibold">No candidates found</h3>
+        <h3 className="text-lg font-semibold">
+          {isApplicant ? "No applicants yet" : "No candidates found"}
+        </h3>
         <p className="mt-2 max-w-md text-slate-500">
-          We couldn't find any professionals matching your criteria right now.
+          {isApplicant 
+            ? "No one has applied to this job yet. Check back later." 
+            : "We couldn't find any professionals matching your criteria right now."}
         </p>
       </div>
     );
@@ -94,9 +110,13 @@ export default function CandidateResultsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-slate-900">Top Candidates</h1>
+        <h1 className="text-3xl font-bold text-slate-900">
+          {isApplicant ? "Job Applicants" : "Top Candidates"}
+        </h1>
         <p className="mt-2 text-slate-600">
-          AI-recommended healthcare professionals that match your requirements.
+          {isApplicant 
+            ? "Professionals who have applied to your job posting." 
+            : "AI-recommended healthcare professionals that match your requirements."}
         </p>
       </div>
 
@@ -114,10 +134,16 @@ export default function CandidateResultsPage() {
                   <div className="flex h-12 w-12 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
                     <UserSquare2 className="h-6 w-6" />
                   </div>
-                  <ScoreBadge score={candidate.score} />
+                  {isApplicant ? (
+                    <Badge variant="success" className="font-sans">Applicant</Badge>
+                  ) : (
+                    <ScoreBadge score={candidate.score} />
+                  )}
                 </div>
                 <CardTitle className="mt-4 text-xl">
-                  {candidate.email ? candidate.email.split('@')[0] : "Professional"}
+                  {candidate.name && candidate.name !== "Unknown applicant" 
+                    ? candidate.name 
+                    : (candidate.email ? candidate.email.split('@')[0] : "Professional")}
                 </CardTitle>
                 <div className="text-sm font-medium text-slate-500">
                   Preferred: {candidate.work_type || "Any Type"}
@@ -133,6 +159,12 @@ export default function CandidateResultsPage() {
                     <Briefcase className="h-4 w-4" />
                     <span>{candidate.institution_type || "Any Institution"}</span>
                   </div>
+                  {isApplicant && (
+                    <div className="flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4" />
+                      <span>Applied: {new Date(candidate.dateApplied).toLocaleDateString()}</span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {candidate.health_priorities?.slice(0, 3).map((tag) => (
@@ -143,10 +175,10 @@ export default function CandidateResultsPage() {
                 </div>
               </CardContent>
               <CardFooter className="flex gap-3">
-                <Link to={`/dashboard/candidates/${candidate.user_id || candidate.id}`} className="flex-1">
+                <Link to={`/dashboard/candidates/${candidate.professionalId || candidate.user_id || candidate.id}`} className="flex-1">
                   <Button variant="outline" fullWidth>View Profile</Button>
                 </Link>
-                <Link to={`/dashboard/candidates/${candidate.user_id || candidate.id}?contact=true`} className="flex-1">
+                <Link to={`/dashboard/candidates/${candidate.professionalId || candidate.user_id || candidate.id}?contact=true`} className="flex-1">
                   <Button className="flex-1 w-full bg-indigo-600 hover:bg-indigo-700">Contact</Button>
                 </Link>
               </CardFooter>

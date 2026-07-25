@@ -1,25 +1,82 @@
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { PlusCircle, Users, Mail, ArrowRight } from "lucide-react";
+import {
+  PlusCircle,
+  Users,
+  Mail,
+  ArrowRight,
+  MapPin,
+  Wallet,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import Card, { CardContent } from "@/components/ui/card/Card";
 import Button from "@/components/ui/button/Button";
+import Badge from "@/components/ui/badge/Badge";
+import { getMyJobs, deleteJob } from "@/services/jobService";
+import toast from "react-hot-toast";
 
 /**
  * EmployerDashboardPage — palette locked to match ProfessionalDashboardPage
  * and the rest of the site.
  *
- * This file had the widest color drift of anything reviewed so far:
- * indigo-50/purple-50 gradient, indigo-600 text/buttons throughout —
- * neither indigo nor purple exist anywhere in the actual palette. This
- * was effectively a third, unrelated color scheme living on the
- * employer side of the app while the professional side used sky. Both
- * are now brand teal, so the two dashboards actually look like the same
- * product.
+ * "Recent postings" now shows the employer's actual jobs (GET
+ * /employers/me/jobs) instead of a static empty state, with inline
+ * edit / delete management. The empty state is now conditional — it
+ * only renders when the employer genuinely has zero postings.
  *
- * Button color overrides use the `!` important modifier — confirmed
- * necessary after the Next Step / Final CTA button bug, applied
- * proactively here rather than waiting to hit it again.
+ * NOTE: this assumes `getMyJobs` and `deleteJob` exist in
+ * `@/services/jobService` and wrap the corresponding controller
+ * endpoints (`getMyJobs`, `deleteJob` in jobController.js). If they
+ * aren't there yet, they just need to be thin axios wrappers, e.g.:
+ *   export const getMyJobs = () => api.get('/employers/me/jobs').then(r => r.data.data);
+ *   export const deleteJob = (id) => api.delete(`/jobs/${id}`).then(r => r.data);
+ *
+ * Also assumes an edit route at /dashboard/employer/post-job/:id — if
+ * that route doesn't exist yet, either add it (reusing the post-job
+ * form in edit mode) or swap the Link target below.
  */
 export default function EmployerDashboardPage() {
+  const [jobs, setJobs] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    const fetchJobs = async () => {
+      try {
+        const data = await getMyJobs();
+        if (isMounted) setJobs(data || []);
+      } catch (err) {
+        if (isMounted) toast.error("Failed to load your postings.");
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+    fetchJobs();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const handleDelete = async (id, title) => {
+    const confirmed = window.confirm(
+      `Remove "${title}"? This will unpublish the listing.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setDeletingId(id);
+      await deleteJob(id);
+      setJobs((prev) => prev.filter((job) => job.id !== id));
+      toast.success("Job removed.");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to remove job.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div>
@@ -102,7 +159,7 @@ export default function EmployerDashboardPage() {
         </Card>
       </div>
 
-      {/* Active Jobs Preview */}
+      {/* Postings list / management */}
       <div>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-xl font-medium text-ink">
@@ -118,25 +175,126 @@ export default function EmployerDashboardPage() {
             </Button>
           </Link>
         </div>
-        <Card>
-          <CardContent className="flex min-h-[200px] flex-col items-center justify-center p-8 text-center">
-            <div className="mb-4 rounded-full bg-slate-50 p-4">
-              <Users className="h-8 w-8 text-slate-400" aria-hidden="true" />
-            </div>
-            <h3 className="font-sans text-lg font-medium text-ink">
-              No active postings
-            </h3>
-            <p className="mt-2 max-w-md font-sans text-slate-500">
-              You haven't posted any jobs yet. Create your first listing to
-              start finding candidates.
-            </p>
-            <Link to="/dashboard/employer/post-job" className="mt-6">
-              <Button className="!bg-brand-600 font-sans font-medium !text-white hover:!bg-brand-700">
-                Create first job
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
+
+        {isLoading ? (
+          <Card>
+            <CardContent className="flex min-h-[200px] items-center justify-center p-8">
+              <div
+                className="h-8 w-8 animate-spin rounded-full border-4 border-brand-600 border-t-transparent"
+                role="status"
+                aria-label="Loading postings"
+              />
+            </CardContent>
+          </Card>
+        ) : jobs.length === 0 ? (
+          <Card>
+            <CardContent className="flex min-h-[200px] flex-col items-center justify-center p-8 text-center">
+              <div className="mb-4 rounded-full bg-slate-50 p-4">
+                <Users className="h-8 w-8 text-slate-400" aria-hidden="true" />
+              </div>
+              <h3 className="font-sans text-lg font-medium text-ink">
+                No active postings
+              </h3>
+              <p className="mt-2 max-w-md font-sans text-slate-500">
+                You haven't posted any jobs yet. Create your first listing to
+                start finding candidates.
+              </p>
+              <Link to="/dashboard/employer/post-job" className="mt-6">
+                <Button className="!bg-brand-600 font-sans font-medium !text-white hover:!bg-brand-700">
+                  Create first job
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="space-y-4">
+            {jobs.map((job) => (
+              <Card
+                key={job.id}
+                className="shadow-sm transition-all hover:shadow-md"
+              >
+                <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="truncate font-sans text-lg font-semibold text-ink">
+                        {job.title}
+                      </h3>
+                      <Badge
+                        variant={job.is_active ? "success" : "default"}
+                        className="px-2.5 py-0.5 text-xs"
+                      >
+                        {job.is_active ? "Active" : "Inactive"}
+                      </Badge>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-sm text-slate-500">
+                      <span className="flex items-center gap-1.5">
+                        <MapPin
+                          className="h-4 w-4 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        {job.location}
+                      </span>
+                      {(job.salary_min || job.salary_max) && (
+                        <span className="flex items-center gap-1.5">
+                          <Wallet
+                            className="h-4 w-4 text-slate-400"
+                            aria-hidden="true"
+                          />
+                          <span className="font-mono">
+                            {job.salary_min?.toLocaleString()} -{" "}
+                            {job.salary_max?.toLocaleString()} ETB
+                          </span>
+                        </span>
+                      )}
+                      <span className="flex items-center gap-1.5">
+                        <Users
+                          className="h-4 w-4 text-slate-400"
+                          aria-hidden="true"
+                        />
+                        {job.applicant_count ?? 0}{" "}
+                        {job.applicant_count === 1 ? "applicant" : "applicants"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Link to={`/dashboard/employer/matches?jobId=${job.id}`}>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="border-brand-600 font-sans font-medium !text-brand-700 hover:bg-brand-50"
+                      >
+                        Candidates
+                      </Button>
+                    </Link>
+                    <Link to={`/dashboard/employer/post-job/${job.id}`}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Edit job"
+                        className="text-slate-500 hover:text-brand-600"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Delete job"
+                      className="text-slate-500 hover:!text-rose-600"
+                      onClick={() => handleDelete(job.id, job.title)}
+                      disabled={deletingId === job.id}
+                      loading={deletingId === job.id}
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

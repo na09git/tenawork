@@ -19,20 +19,20 @@ import Badge from "@/components/ui/badge/Badge";
  * JobDetailPage — palette locked to match the rest of the site.
  *
  * Notes:
- * - Loading spinner and all interactive accents: sky-500 → brand-600.
- * - Borders: slate-200 → slate-100, matching cards everywhere else
- *   (your custom slate scale doesn't define 200, so it was silently
- *   falling back to Tailwind's default gray-blue slate before).
- * - The "Saved" bookmark state uses accent-500 (gold) when filled,
- *   not brand teal — this is a deliberate one-off use of the gold
- *   accent as a "you marked this" signal, the same role gold plays
- *   for the match score in the hero. Everything else on this page
- *   stays brand/ink/slate.
+ * - Loading spinner and all interactive accents: brand-600 throughout.
+ * - Borders: slate-100, matching cards everywhere else on the site.
+ * - The "Saved" bookmark state now uses brand-600 (filled) instead of
+ *   the gold accent-500 — keeps the page to a single, consistent brand
+ *   color story rather than mixing in the gold accent used for match
+ *   scores elsewhere.
  * - Error state (rose-*) is left untouched on purpose — same reasoning
  *   as the auth pages: errors should stay a distinct semantic red, not
  *   brand-colored, so they never read as "this is fine."
  * - h3s here (Work Culture, Specialties, Languages) stay font-sans —
  *   same dashboard-density reasoning as ProfessionalDashboardPage.
+ * - Header card now has a subtle brand-tinted top border + soft
+ *   brand-50 wash behind the meta icons row, giving the page a more
+ *   polished, "professional" feel without introducing new colors.
  */
 export default function JobDetailPage() {
   const { id } = useParams();
@@ -51,7 +51,7 @@ export default function JobDetailPage() {
       try {
         const [jobData, appsData] = await Promise.all([
           getJobById(id),
-          getMyApplications().catch(() => []) // swallow error for apps list if it fails
+          getMyApplications().catch(() => []), // swallow error for apps list if it fails
         ]);
         setJob(jobData);
         setHasApplied(appsData.some((app) => app.jobId === id));
@@ -110,87 +110,92 @@ export default function JobDetailPage() {
       {/* Back navigation */}
       <button
         onClick={() => navigate(-1)}
-        className="flex items-center gap-2 font-sans text-sm font-medium text-slate-500 transition-colors hover:text-ink"
+        className="flex items-center gap-2 font-sans text-sm font-medium text-slate-500 transition-colors hover:text-brand-600"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to results
       </button>
 
       {/* Header Card */}
-      <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <div className="flex items-center gap-3">
-              <h1 className="font-display text-2xl font-medium text-ink sm:text-3xl">
-                {job.title}
-              </h1>
-              {hasApplied && (
-                <Badge variant="success" className="px-3 py-1">
-                  Applied
-                </Badge>
-              )}
+      <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+        <div className="h-1.5 w-full bg-brand-600" aria-hidden="true" />
+
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <div className="flex items-center gap-3">
+                <h1 className="font-display text-2xl font-medium text-ink sm:text-3xl">
+                  {job.title}
+                </h1>
+                {hasApplied && (
+                  <Badge variant="success" className="px-3 py-1">
+                    Applied
+                  </Badge>
+                )}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-3 sm:gap-4">
+                <div className="flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 font-sans text-sm font-medium text-brand-700">
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
+                  <span>{job.institution_type}</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 font-sans text-sm font-medium text-brand-700">
+                  <MapPin className="h-4 w-4" aria-hidden="true" />
+                  <span>{job.location}</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 font-sans text-sm font-medium text-brand-700">
+                  <Clock className="h-4 w-4" aria-hidden="true" />
+                  <span>{job.work_type}</span>
+                </div>
+                <div className="flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1.5 font-sans text-sm font-medium text-brand-700">
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                  <span className="font-mono">
+                    {job.salary_min?.toLocaleString()} -{" "}
+                    {job.salary_max?.toLocaleString()} ETB
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-4 font-sans text-sm text-slate-500 sm:gap-6">
-              <div className="flex items-center gap-2">
-                <Building2
-                  className="h-5 w-5 text-slate-400"
+            {/* Action Buttons */}
+            <div className="flex shrink-0 flex-row gap-3 sm:flex-col">
+              <Button
+                size="lg"
+                variant={hasApplied ? "success" : "primary"}
+                className={
+                  hasApplied
+                    ? "flex-1 font-sans font-medium sm:flex-none !text-white"
+                    : "flex-1 !bg-brand-600 font-sans font-medium hover:!bg-brand-700 sm:flex-none !text-white"
+                }
+                onClick={handleApply}
+                disabled={hasApplied || isApplying}
+                loading={isApplying}
+              >
+                {hasApplied ? (
+                  <>
+                    <CheckCircle2 className="mr-2 h-5 w-5" aria-hidden="true" />
+                    Application sent
+                  </>
+                ) : (
+                  "Apply now"
+                )}
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className={`flex-1 font-sans font-medium sm:flex-none ${
+                  isSaved
+                    ? "border-brand-600 bg-brand-50 text-brand-700 hover:bg-brand-100"
+                    : "border-brand-600 text-brand-700 hover:bg-brand-50"
+                }`}
+                onClick={() => setIsSaved(!isSaved)}
+              >
+                <Bookmark
+                  className={`mr-2 h-5 w-5 ${isSaved ? "fill-brand-600 text-brand-600" : ""}`}
                   aria-hidden="true"
                 />
-                <span className="font-medium">{job.institution_type}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                <span>{job.location}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                <span>{job.work_type}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                <span className="font-mono">
-                  {job.salary_min?.toLocaleString()} -{" "}
-                  {job.salary_max?.toLocaleString()} ETB
-                </span>
-              </div>
+                {isSaved ? "Saved" : "Save job"}
+              </Button>
             </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex shrink-0 flex-row gap-3 sm:flex-col">
-            <Button
-              size="lg"
-              variant={hasApplied ? "success" : "primary"}
-              className={
-                hasApplied
-                  ? "flex-1 font-sans font-medium sm:flex-none !text-white"
-                  : "flex-1 !bg-brand-600 font-sans font-medium hover:!bg-brand-700 sm:flex-none !text-white"
-              }
-              onClick={handleApply}
-              disabled={hasApplied || isApplying}
-              loading={isApplying}
-            >
-              {hasApplied ? (
-                <>
-                  <CheckCircle2 className="mr-2 h-5 w-5" aria-hidden="true" />
-                  Application sent
-                </>
-              ) : (
-                "Apply now"
-              )}
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              className="flex-1 border-brand-600 font-sans font-medium text-brand-700 hover:bg-brand-50 sm:flex-none"
-              onClick={() => setIsSaved(!isSaved)}
-            >
-              <Bookmark
-                className={`mr-2 h-5 w-5 ${isSaved ? "fill-accent-500 text-accent-500" : ""}`}
-                aria-hidden="true"
-              />
-              {isSaved ? "Saved" : "Save job"}
-            </Button>
           </div>
         </div>
       </div>
@@ -203,6 +208,10 @@ export default function JobDetailPage() {
             <h2 className="font-display text-xl font-medium text-ink">
               About the role
             </h2>
+            <div
+              className="mt-2 h-0.5 w-10 rounded-full bg-brand-600"
+              aria-hidden="true"
+            />
             <div className="prose prose-slate mt-4 max-w-none font-sans text-slate-500">
               {job.description ? (
                 <p className="whitespace-pre-wrap leading-relaxed">
@@ -237,7 +246,7 @@ export default function JobDetailPage() {
               </h3>
               <div className="mt-4 flex flex-wrap gap-2">
                 {job.health_priorities.map((priority) => (
-                  <Badge key={priority} variant="default">
+                  <Badge key={priority} variant="primary">
                     {priority}
                   </Badge>
                 ))}
@@ -253,7 +262,7 @@ export default function JobDetailPage() {
               </h3>
               <div className="mt-4 flex flex-wrap gap-2">
                 {job.languages.map((lang) => (
-                  <Badge key={lang} variant="default">
+                  <Badge key={lang} variant="primary">
                     {lang}
                   </Badge>
                 ))}

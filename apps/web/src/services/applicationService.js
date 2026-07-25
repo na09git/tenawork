@@ -18,3 +18,13 @@ export const getMyApplications = async () => {
   const res = await api.get("/api/applications");
   return res.data.data;
 };
+
+/**
+ * Get all applicants for a specific job (Employer only).
+ * @param {string} jobId
+ * @returns {Array<object>} List of applicants
+ */
+export const getJobApplicants = async (jobId) => {
+  const res = await api.get(`/api/jobs/${jobId}/applications`);
+  return res.data.data;
+};
