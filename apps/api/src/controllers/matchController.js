@@ -71,7 +71,31 @@ const getEmployerMatches = async (req, res, next) => {
       return res.status(403).json({ success: false, error: 'Forbidden' });
     }
 
-    const { desiredProfile } = req.body;
+    let { desiredProfile } = req.body;
+
+    if (!desiredProfile || Object.keys(desiredProfile).length === 0) {
+      // Fallback: use the employer's most recent active job posting
+      const jobResult = await query(
+        `SELECT * FROM jobs WHERE employer_id = $1 AND is_active = true ORDER BY created_at DESC LIMIT 1`,
+        [req.user.id]
+      );
+      if (jobResult.rows.length > 0) {
+        const job = jobResult.rows[0];
+        desiredProfile = {
+          location: job.location,
+          work_type: job.work_type,
+          salary_offer_min: job.salary_min,
+          salary_offer_max: job.salary_max,
+          institution_type: job.institution_type,
+          languages: job.languages,
+          culture: job.culture,
+          health_priorities: job.health_priorities,
+          free_text: job.description
+        };
+      } else {
+        desiredProfile = {};
+      }
+    }
 
     // Select all employee profiles joined with users (to get email, role etc if needed)
     // Actually, only profiles are usually sent, but we'll include user details.
