@@ -19,7 +19,7 @@ def match_employer():
         desired_profile = data.get('desired_profile')
         candidates = data.get('candidates')
         
-        if not desired_profile or not isinstance(desired_profile, dict):
+        if desired_profile is None or not isinstance(desired_profile, dict):
             return jsonify({"error": "Missing or invalid 'desired_profile' object"}), 400
             
         if candidates is None or not isinstance(candidates, list):
