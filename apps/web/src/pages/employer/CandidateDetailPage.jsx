@@ -1,22 +1,26 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   useParams,
   useNavigate,
   useSearchParams,
   useLocation,
+  Link,
 } from "react-router-dom";
 import {
   MapPin,
   UserSquare2,
   Mail,
   Briefcase,
-  GraduationCap,
   ArrowLeft,
   Send,
+  MessageSquare,
+  Loader2,
 } from "lucide-react";
 import Button from "@/components/ui/button/Button";
 import Badge from "@/components/ui/badge/Badge";
 import Textarea from "@/components/ui/textarea/Textarea";
+import { startConversation } from "@/services/conversationService";
+import toast from "react-hot-toast";
 
 /**
  * CandidateDetailPage — palette/type locked to match the rest of the
@@ -62,6 +66,9 @@ export default function CandidateDetailPage() {
   const [isPlaceholder, setIsPlaceholder] = useState(false);
   const [isContacting, setIsContacting] = useState(showContact);
   const [messageSent, setMessageSent] = useState(false);
+  const [isSending, setIsSending] = useState(false);
+  const [sentConversationId, setSentConversationId] = useState(null);
+  const textareaRef = useRef(null);
 
   useEffect(() => {
     // We already have the real candidate (passed from the list page) — nothing to fetch.
@@ -96,9 +103,37 @@ export default function CandidateDetailPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
-    setMessageSent(true);
+    const body = textareaRef.current?.value?.trim();
+    if (!body) return;
+
+    // candidate.user_id  — match results (employee_profiles row)
+    // candidate.professionalId — applicant results
+    // candidate.id       — last resort (may be users.id in some paths)
+    const resolvedCandidateId =
+      candidate.user_id || candidate.professionalId || candidate.id;
+
+    if (!resolvedCandidateId) {
+      toast.error("Could not identify the candidate. Please go back and try again.");
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const result = await startConversation({
+        candidateId: resolvedCandidateId,
+        message: body,
+      });
+      setSentConversationId(result.conversation?.id || null);
+      setMessageSent(true);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.error || "Failed to send message. Please try again."
+      );
+    } finally {
+      setIsSending(false);
+    }
   };
 
   if (isLoading) {
@@ -177,21 +212,32 @@ export default function CandidateDetailPage() {
           {messageSent ? (
             <div className="text-center">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 text-brand-700">
-                <Send className="h-6 w-6" aria-hidden="true" />
+                <MessageSquare className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="font-sans text-lg font-medium text-ink">
                 Message sent!
               </h3>
               <p className="mt-2 font-sans text-slate-500">
-                The candidate has been notified of your interest.
+                Your message has been delivered. Continue the conversation in your inbox.
               </p>
-              <Button
-                onClick={() => setIsContacting(false)}
-                className="mt-4 font-sans"
-                variant="outline"
-              >
-                Close
-              </Button>
+              <div className="mt-4 flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+                {sentConversationId && (
+                  <Link
+                    to={`/dashboard/messages?conversation=${sentConversationId}`}
+                    className="inline-flex items-center gap-2 rounded-lg !bg-brand-600 px-4 py-2 font-sans text-sm font-medium !text-white shadow-sm transition-colors hover:!bg-brand-700"
+                  >
+                    <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                    View conversation
+                  </Link>
+                )}
+                <Button
+                  onClick={() => { setIsContacting(false); setMessageSent(false); setSentConversationId(null); }}
+                  className="font-sans"
+                  variant="outline"
+                >
+                  Close
+                </Button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleContactSubmit} className="space-y-4">
@@ -199,17 +245,24 @@ export default function CandidateDetailPage() {
                 Send a message
               </h3>
               <Textarea
+                ref={textareaRef}
                 placeholder="Introduce your institution and the position you are hiring for..."
                 rows={4}
                 required
+                disabled={isSending}
               />
               <div className="flex justify-end">
                 <Button
                   type="submit"
-                  className="!bg-brand-600 font-sans font-medium !text-white hover:!bg-brand-700"
+                  disabled={isSending}
+                  className="!bg-brand-600 font-sans font-medium !text-white hover:!bg-brand-700 disabled:opacity-60"
                 >
-                  <Send className="mr-2 h-4 w-4" aria-hidden="true" /> Send
-                  message
+                  {isSending ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+                  )}
+                  {isSending ? "Sending…" : "Send message"}
                 </Button>
               </div>
             </form>

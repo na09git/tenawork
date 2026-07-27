@@ -1,8 +1,9 @@
 import { Outlet, NavLink, useNavigate } from "react-router-dom";
-import { LogOut, Menu, X, User, ChevronRight, Search } from "lucide-react";
-import { useState } from "react";
+import { LogOut, Menu, X, User, ChevronRight, Search, MessageSquare } from "lucide-react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import Button from "@/components/ui/button/Button";
+import { getConversations } from "@/services/conversationService";
 
 /**
  * DashboardLayout — palette/type locked to match the rest of the site.
@@ -13,6 +14,7 @@ const employeeLinks = [
   { to: "/dashboard/professional/matches", label: "Job Matches" },
   { to: "/dashboard/professional/applications", label: "My Applications" },
   { to: "/dashboard/professional/preferences", label: "Preferences" },
+  { to: "/dashboard/messages", label: "Messages", hasUnread: true },
 ];
 
 const employerLinks = [
@@ -20,14 +22,33 @@ const employerLinks = [
   { to: "/dashboard/employer/post-job", label: "Post a Job" },
   { to: "/dashboard/employer/matches", label: "Candidates" },
   { to: "/dashboard/employer/contacts", label: "Outreach" },
+  { to: "/dashboard/messages", label: "Messages", hasUnread: true },
 ];
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const links = user?.role === "EMPLOYER" ? employerLinks : employeeLinks;
+
+  // Poll unread count every 30s
+  useEffect(() => {
+    let cancelled = false;
+    const fetchUnread = async () => {
+      try {
+        const data = await getConversations();
+        if (!cancelled) {
+          const total = (data || []).reduce((s, c) => s + (c.unreadCount || 0), 0);
+          setUnreadCount(total);
+        }
+      } catch {/* silent */}
+    };
+    fetchUnread();
+    const t = setInterval(fetchUnread, 30000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, []);
 
   const profilePath =
     user?.role === "EMPLOYER"
@@ -58,7 +79,7 @@ export default function DashboardLayout() {
                   to={link.to}
                   end={link.exact}
                   className={({ isActive }) =>
-                    `rounded-full px-3 py-1.5 font-sans text-sm font-medium transition-colors ${
+                    `relative rounded-full px-3 py-1.5 font-sans text-sm font-medium transition-colors ${
                       isActive
                         ? "bg-brand-50 text-brand-600"
                         : "text-slate-500 hover:text-brand-600"
@@ -66,6 +87,11 @@ export default function DashboardLayout() {
                   }
                 >
                   {link.label}
+                  {link.hasUnread && unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-600 px-1 font-sans text-[10px] font-bold text-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </nav>
@@ -165,14 +191,21 @@ export default function DashboardLayout() {
                   end={link.exact}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className={({ isActive }) =>
-                    `rounded-lg px-3 py-2 font-sans text-base font-medium transition-colors ${
+                    `relative rounded-lg px-3 py-2 font-sans text-base font-medium transition-colors ${
                       isActive
                         ? "bg-brand-50 text-brand-600"
                         : "text-slate-500 hover:text-brand-600"
                     }`
                   }
                 >
-                  {link.label}
+                  <span className="flex items-center justify-between">
+                    {link.label}
+                    {link.hasUnread && unreadCount > 0 && (
+                      <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 font-sans text-xs font-bold text-white">
+                        {unreadCount > 9 ? "9+" : unreadCount}
+                      </span>
+                    )}
+                  </span>
                 </NavLink>
               ))}
 

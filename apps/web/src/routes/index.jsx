@@ -52,6 +52,7 @@ const ContactedCandidatesPage = lazy(
   () => import("@/pages/employer/ContactedCandidatesPage"),
 );
 const AdminDashboardPage = lazy(() => import("@/pages/admin/DashboardPage"));
+const MessagesPage = lazy(() => import("@/pages/MessagesPage"));
 const NotFoundPage = lazy(() => import("@/pages/NotFoundPage"));
 
 const router = createBrowserRouter([
@@ -200,6 +201,14 @@ const router = createBrowserRouter([
               <RoleRoute allowedRoles={["ADMIN"]}>
                 <AdminDashboardPage />
               </RoleRoute>
+            ),
+          },
+          {
+            path: "messages",
+            element: (
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
             ),
           },
         ],

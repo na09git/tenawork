@@ -10,6 +10,7 @@ const employerRoutes = require("./routes/employers");
 const jobRoutes = require("./routes/jobs");
 const matchRoutes = require("./routes/match");
 const applicationRoutes = require("./routes/applications");
+const conversationRoutes = require("./routes/conversations");
 const errorHandler = require("./middleware/errorHandler");
 
 const app = express();
@@ -30,6 +31,7 @@ app.use("/api/employers", employerRoutes);
 app.use("/api/jobs", jobRoutes);
 app.use("/api/match", matchRoutes);
 app.use("/api/applications", applicationRoutes);
+app.use("/api/conversations", conversationRoutes);
 
 // Error Handling
 app.use(errorHandler);
