@@ -355,7 +355,10 @@ export default function CandidateResultsPage() {
                           </td>
                           <td className="px-6 py-4">
                             <div className="flex justify-end gap-2">
-                              <Link to={`/dashboard/candidates/${targetId}`}>
+                              <Link
+                                to={`/dashboard/candidates/${targetId}`}
+                                state={{ candidate }}
+                              >
                                 <Button
                                   variant="outline"
                                   className="h-8 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2"
@@ -365,6 +368,7 @@ export default function CandidateResultsPage() {
                               </Link>
                               <Link
                                 to={`/dashboard/candidates/${targetId}?contact=true`}
+                                state={{ candidate }}
                               >
                                 <Button className="h-8 bg-indigo-600 px-3 text-sm hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2">
                                   Contact
@@ -404,6 +408,7 @@ export default function CandidateResultsPage() {
                     >
                       <Link
                         to={`/dashboard/candidates/${targetId}`}
+                        state={{ candidate }}
                         className="flex items-center gap-3 px-4 py-4 transition-colors active:bg-slate-50"
                       >
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">

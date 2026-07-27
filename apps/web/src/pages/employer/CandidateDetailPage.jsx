@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  useParams,
+  useNavigate,
+  useSearchParams,
+  useLocation,
+} from "react-router-dom";
 import {
   MapPin,
   UserSquare2,
@@ -29,39 +34,66 @@ import Textarea from "@/components/ui/textarea/Textarea";
  * font-display on the page h1 only; sidebar section titles (h3) stay
  * font-sans/semibold, same dashboard convention as elsewhere. Salary
  * figure set in font-mono.
+ *
+ * DATA SOURCE: there is still no public GET /candidates/:id route on the
+ * backend, so this page can't independently fetch a candidate by id.
+ * Instead, the results/list page now passes the full candidate object it
+ * already has (from the matches/applicants API) via router `state` when
+ * linking here — see CandidateResultsPage's <Link state={{ candidate }}>.
+ * That's the real data, keyed correctly per-candidate.
+ *
+ * If someone lands on this route without that state (direct URL, shared
+ * link, hard refresh), there's nothing to fetch it with — we fall back to
+ * a clearly-labeled placeholder rather than silently reusing another
+ * candidate's data. Once a real GET /candidates/:id endpoint exists, that
+ * fallback branch should call it instead.
  */
 export default function CandidateDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const showContact = searchParams.get("contact") === "true";
 
-  const [candidate, setCandidate] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const passedCandidate = location.state?.candidate;
+
+  const [candidate, setCandidate] = useState(passedCandidate || null);
+  const [isLoading, setIsLoading] = useState(!passedCandidate);
+  const [isPlaceholder, setIsPlaceholder] = useState(false);
   const [isContacting, setIsContacting] = useState(showContact);
   const [messageSent, setMessageSent] = useState(false);
 
-  // V1 Mock: Since backend doesn't have a public GET /candidates/:id route yet
   useEffect(() => {
-    // Simulate API delay
+    // We already have the real candidate (passed from the list page) — nothing to fetch.
+    if (passedCandidate) {
+      setCandidate(passedCandidate);
+      setIsPlaceholder(false);
+      setIsLoading(false);
+      return;
+    }
+
+    // No state to work with (direct nav / refresh) and no public detail
+    // endpoint exists yet. Show an honest placeholder instead of reusing
+    // hardcoded data for every id.
     const timer = setTimeout(() => {
       setCandidate({
         id,
-        email: "professional@example.com",
-        location: "Addis Ababa",
-        work_type: "Full-time",
-        salary_min: 15000,
-        salary_max: 25000,
-        institution_type: "Hospital",
-        culture: "Collaborative",
-        languages: ["Amharic", "English"],
-        health_priorities: ["Primary Care", "Surgery"],
-        free_text:
-          "I am a dedicated healthcare professional looking for opportunities in a collaborative hospital environment.",
+        email: null,
+        location: null,
+        work_type: null,
+        salary_min: null,
+        salary_max: null,
+        institution_type: null,
+        culture: null,
+        languages: [],
+        health_priorities: [],
+        free_text: "",
       });
+      setIsPlaceholder(true);
       setIsLoading(false);
-    }, 500);
+    }, 300);
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const handleContactSubmit = (e) => {
@@ -92,6 +124,13 @@ export default function CandidateDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to matches
       </button>
 
+      {isPlaceholder && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          We couldn't load this candidate's full profile directly. Go back and
+          open it from the matches list to see their details.
+        </div>
+      )}
+
       <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-4">
@@ -108,14 +147,16 @@ export default function CandidateDetailPage() {
                     className="h-4 w-4 text-slate-400"
                     aria-hidden="true"
                   />
-                  <span>{candidate.location}</span>
+                  <span>{candidate.location || "Location not provided"}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Briefcase
                     className="h-4 w-4 text-slate-400"
                     aria-hidden="true"
                   />
-                  <span>Prefers {candidate.institution_type}</span>
+                  <span>
+                    Prefers {candidate.institution_type || "Any Institution"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -183,17 +224,19 @@ export default function CandidateDetailPage() {
             <dl className="mt-4 space-y-4 font-sans text-sm text-slate-500">
               <div className="flex justify-between border-b border-slate-100 pb-2">
                 <dt className="font-medium text-ink">Work Type</dt>
-                <dd>{candidate.work_type}</dd>
+                <dd>{candidate.work_type || "—"}</dd>
               </div>
               <div className="flex justify-between border-b border-slate-100 pb-2">
                 <dt className="font-medium text-ink">Expected Salary</dt>
                 <dd className="font-mono">
-                  {candidate.salary_min} - {candidate.salary_max} ETB
+                  {candidate.salary_min && candidate.salary_max
+                    ? `${candidate.salary_min} - ${candidate.salary_max} ETB`
+                    : "—"}
                 </dd>
               </div>
               <div className="flex justify-between pb-2">
                 <dt className="font-medium text-ink">Preferred Culture</dt>
-                <dd>{candidate.culture}</dd>
+                <dd>{candidate.culture || "—"}</dd>
               </div>
             </dl>
           </div>
@@ -214,22 +257,30 @@ export default function CandidateDetailPage() {
               Specialties / priorities
             </h3>
             <div className="mt-4 flex flex-wrap gap-2">
-              {candidate.health_priorities?.map((tag) => (
-                <Badge key={tag} variant="success">
-                  {tag}
-                </Badge>
-              ))}
+              {candidate.health_priorities?.length > 0 ? (
+                candidate.health_priorities.map((tag) => (
+                  <Badge key={tag} variant="success">
+                    {tag}
+                  </Badge>
+                ))
+              ) : (
+                <p className="font-sans text-sm text-slate-400">None listed.</p>
+              )}
             </div>
           </div>
 
           <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
             <h3 className="font-sans font-semibold text-ink">Languages</h3>
             <div className="mt-4 flex flex-wrap gap-2">
-              {candidate.languages?.map((lang) => (
-                <Badge key={lang} variant="default" className="bg-slate-50">
-                  {lang}
-                </Badge>
-              ))}
+              {candidate.languages?.length > 0 ? (
+                candidate.languages.map((lang) => (
+                  <Badge key={lang} variant="default" className="bg-slate-50">
+                    {lang}
+                  </Badge>
+                ))
+              ) : (
+                <p className="font-sans text-sm text-slate-400">None listed.</p>
+              )}
             </div>
           </div>
         </div>
