@@ -1,54 +1,50 @@
-// ACTION: CREATE
-// FILE: src/controllers/employerController.js
-const { query } = require('../config/db');
+const { query } = require("../config/db");
+const catchAsync = require("../utils/catchAsync");
+const ApiError = require("../utils/apiError");
 
-const getProfile = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const result = await query(
-      `SELECT * FROM employer_profiles WHERE user_id = $1`,
-      [userId]
-    );
+// GET: Employer profile
+const getProfile = catchAsync(async (req, res, next) => {
+  const userId = req.user.id;
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, error: 'Profile not found' });
-    }
+  const result = await query(
+    `SELECT * FROM employer_profiles WHERE user_id = $1`,
+    [userId],
+  );
 
-    res.json({
-      success: true,
-      data: result.rows[0],
-    });
-  } catch (error) {
-    next(error);
+  if (result.rows.length === 0) {
+    throw new ApiError(404, "Profile not found");
   }
-};
 
-const updateProfile = async (req, res, next) => {
-  try {
-    const userId = req.user.id;
-    const { companyName, location, institutionType } = req.body;
+  res.status(200).json({
+    success: true,
+    data: result.rows[0],
+  });
+});
 
-    const result = await query(
-      `INSERT INTO employer_profiles 
-         (user_id, company_name, location, institution_type)
-       VALUES ($1, $2, $3, $4)
-       ON CONFLICT (user_id) DO UPDATE SET
-         company_name = EXCLUDED.company_name,
-         location = EXCLUDED.location,
-         institution_type = EXCLUDED.institution_type,
-         updated_at = NOW()
-       RETURNING *`,
-      [userId, companyName, location, institutionType]
-    );
+// UPDATE: Employer profile (create if it doesn't exist)
+const updateProfile = catchAsync(async (req, res, next) => {
+  const userId = req.user.id;
+  const { companyName, location, institutionType } = req.body;
 
-    res.json({
-      success: true,
-      data: result.rows[0],
-    });
-  } catch (error) {
-    next(error);
-  }
-};
+  const result = await query(
+    `INSERT INTO employer_profiles
+       (user_id, company_name, location, institution_type)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id) DO UPDATE SET
+       company_name = EXCLUDED.company_name,
+       location = EXCLUDED.location,
+       institution_type = EXCLUDED.institution_type,
+       updated_at = NOW()
+     RETURNING *`,
+    [userId, companyName, location, institutionType],
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Employer profile updated successfully",
+    data: result.rows[0],
+  });
+});
 
 module.exports = {
   getProfile,
