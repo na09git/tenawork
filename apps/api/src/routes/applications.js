@@ -1,12 +1,14 @@
-const express = require('express');
-const { createApplication, getApplications } = require('../controllers/applicationController');
-const authGuard = require('../middleware/authGuard');
-
+const express = require("express");
+const {
+  createApplication,
+  getApplications,
+} = require("../controllers/applicationController");
+const requireAuth = require("../middleware/auth.middleware").requireAuth;
 const router = express.Router();
 
-router.use(authGuard);
+router.use(requireAuth);
 
-router.post('/', createApplication);
-router.get('/', getApplications);
+router.post("/", createApplication);
+router.get("/", getApplications);
 
 module.exports = router;

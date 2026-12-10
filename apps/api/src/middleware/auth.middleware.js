@@ -1,58 +1,39 @@
-import jwt from "jsonwebtoken";
-import { env } from "../../config/env.js";
-import ApiError from "../utils/apiError.js";
+const ApiError = require("../utils/apiError");
+const { verifyToken } = require("../utils/generateTokens");
+const extractToken = require("../utils/extractToken");
 
-/**
- * Core authentication middleware:
- * Validates the token and attaches the user payload to req.user
- * Checks both Authorization header and cookies for JWT token
- */
-export const requireAuth = (req, res, next) => {
-  let token = null;
-
-  // Check Authorization header first
-  const header = req.headers.authorization;
-  if (header?.startsWith("Bearer ")) {
-    token = header.split(" ")[1];
-  }
-  // If not in header, check cookies
-  else if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  }
-
+const requireAuth = (req, res, next) => {
+  const token = extractToken(req);
+  console.log("variable", process.env.JWT_ACCESS_SECRET);
   if (!token) {
-    return next(new ApiError(401, "Unauthorized: No token provided"));
+    return next(new ApiError("Unauthorized: No token provided", 401));
   }
 
-  try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET);
-    req.user = { id: payload.sub, role: payload.role };
-    next();
-  } catch (err) {
-    return next(new ApiError(401, "Invalid or expired token"));
+  const payload = verifyToken(token, process.env.JWT_ACCESS_SECRET);
+  if (!payload) {
+    return next(new ApiError("Invalid or expired token", 401));
   }
+
+  req.user = {
+    id: payload.id || payload.sub,
+    email: payload.email,
+    role: payload.role,
+  };
+
+  next();
 };
 
-/**
- * Role Authorization middleware:
- * Checks if the authenticated user has one of the allowed roles
- */
-export const authorize = (...allowedRoles) => {
+const authorize = (...allowedRoles) => {
   return (req, res, next) => {
-    console.log("DEBUG AUTH:", {
-      userRole: req.user?.role,
-      allowed: allowedRoles,
-      match: allowedRoles.includes(req.user?.role),
-    });
     if (!req.user) {
-      return next(new ApiError(401, "Unauthorized: Authentication required"));
+      return next(new ApiError("Unauthorized: Authentication required", 401));
     }
 
     if (!allowedRoles.includes(req.user.role)) {
       return next(
         new ApiError(
-          403,
           `Forbidden: ${req.user.role} role does not have access`,
+          403,
         ),
       );
     }
@@ -61,30 +42,24 @@ export const authorize = (...allowedRoles) => {
   };
 };
 
-/**
- * Optional authentication:
- * Decodes token if present, but doesn't block the request if missing/invalid
- */
-export const optionalAuth = (req, res, next) => {
-  let token = null;
-
-  // Check Authorization header first
-  const header = req.headers.authorization;
-  if (header?.startsWith("Bearer ")) {
-    token = header.split(" ")[1];
-  }
-  // If not in header, check cookies
-  else if (req.cookies && req.cookies.token) {
-    token = req.cookies.token;
-  }
-
+const optionalAuth = (req, res, next) => {
+  const token = extractToken(req);
   if (!token) return next();
 
-  try {
-    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET);
-    req.user = { id: payload.sub, role: payload.role };
-  } catch (err) {
-    // Fail silently for optional auth
+  const payload = verifyToken(token, process.env.JWT_ACCESS_SECRET);
+  if (payload) {
+    req.user = {
+      id: payload.id || payload.sub,
+      email: payload.email,
+      role: payload.role,
+    };
   }
+
   next();
+};
+
+module.exports = {
+  requireAuth,
+  authorize,
+  optionalAuth,
 };

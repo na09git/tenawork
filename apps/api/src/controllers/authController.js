@@ -1,9 +1,8 @@
 const bcrypt = require("bcrypt");
-const jwt = require("jsonwebtoken");
 const User = require("../repositories/user.repository");
 const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
-const generateTokens = require("../utils/generateTokens");
+const { generateTokens, verifyToken } = require("../utils/generateTokens");
 
 const register = catchAsync(async (req, res, next) => {
   const { email, password, role } = req.body;
@@ -20,6 +19,11 @@ const register = catchAsync(async (req, res, next) => {
 
 const login = catchAsync(async (req, res, next) => {
   const { email, password } = req.body;
+
+  if (!email || !password) {
+    return next(new ApiError("Email and password are required", 400));
+  }
+
   const user = await User.findByEmail(email);
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
@@ -41,7 +45,7 @@ const refresh = catchAsync(async (req, res, next) => {
     return next(new ApiError("Refresh token required", 401));
   }
 
-  const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
+  const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
   const { accessToken } = generateTokens({
     id: decoded.id,
     email: decoded.email,

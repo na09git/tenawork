@@ -1,3 +1,4 @@
+const jwt = require("jsonwebtoken");
 const generateTokens = (user) => {
   const payload = { id: user.id, email: user.email, role: user.role };
   const accessToken = jwt.sign(payload, process.env.JWT_SECRET, {
@@ -8,4 +9,13 @@ const generateTokens = (user) => {
   });
   return { accessToken, refreshToken };
 };
-module.exports = generateTokens;
+
+const verifyToken = (token, secret) => {
+  try {
+    return jwt.verify(token, secret);
+  } catch (err) {
+    return null;
+  }
+};
+
+module.exports = { generateTokens, verifyToken };

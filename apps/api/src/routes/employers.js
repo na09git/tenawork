@@ -6,11 +6,10 @@ const {
   updateProfile,
 } = require("../controllers/employerController");
 const { getMyJobs } = require("../controllers/jobController");
-const authGuard = require("../middleware/authGuard");
-
+const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const router = express.Router();
 
-router.use(authGuard);
+router.use(requireAuth, authorize("EMPLOYER"));
 
 router.get("/profile", getProfile);
 router.put("/profile", updateProfile);

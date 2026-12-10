@@ -4,8 +4,8 @@
   "description": "TenaWork Backend API",
   "main": "src/server.js",
   "scripts": {
-    "dev": "nodemon src/server.js",
-    "start": "node src/server.js",
+    "start": "nodemon src/server.js",
+    "start:prod": "node src/server.js",
     "db:init": "psql -U postgres -d tenawork -f database/schema.sql",
     "db:seed": "psql -U postgres -d tenawork -f database/seed.sql"
   },

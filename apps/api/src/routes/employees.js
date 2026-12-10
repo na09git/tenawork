@@ -1,14 +1,16 @@
 // ACTION: CREATE
 // FILE: src/routes/employees.js
-const express = require('express');
-const { getProfile, updateProfile } = require('../controllers/employeeController');
-const authGuard = require('../middleware/authGuard');
-
+const express = require("express");
+const {
+  getProfile,
+  updateProfile,
+} = require("../controllers/employeeController");
+const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const router = express.Router();
 
-router.use(authGuard);
+router.use(requireAuth, authorize("EMPLOYEE"));
 
-router.get('/profile', getProfile);
-router.put('/profile', updateProfile);
+router.get("/profile", getProfile);
+router.put("/profile", updateProfile);
 
 module.exports = router;

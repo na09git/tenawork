@@ -6,15 +6,15 @@ const {
   sendMessage,
   markAsRead,
 } = require("../controllers/conversationController");
-const authGuard = require("../middleware/authGuard");
+const { requireAuth, authorize } = require("../middleware/auth.middleware");
 
 const router = express.Router();
 
 // All conversation routes require authentication
-router.use(authGuard);
+router.use(requireAuth);
 
 // Start or reuse a conversation + send first message (employer only)
-router.post("/", startConversation);
+router.post("/", authorize("EMPLOYER"), startConversation);
 
 // List all conversations for the current user
 router.get("/", getConversations);
