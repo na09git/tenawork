@@ -1,4 +1,4 @@
-import ApiError from "../utils/apiError.js";
+const ApiError = require("../utils/apiError");
 
 // ----------------- DB Error Handlers -----------------
 const handleCastErrorDB = (err) => {
@@ -65,15 +65,17 @@ const globalErrorHandler = (err, req, res, next) => {
   } else {
     let error = { ...err };
     error.message = err.message;
+    error.name = err.name;
 
-    if (err.name === "CastError") error = handleCastErrorDB(error);
-    if (err.code === 11000) error = handleDuplicateFieldsDB(error);
-    if (err.name === "ValidationError") error = handleValidationErrorDB(error);
-    if (err.name === "JsonWebTokenError") error = handleJWTError();
-    if (err.name === "TokenExpiredError") error = handleJWTExpiredError();
+    if (error.name === "CastError") error = handleCastErrorDB(error);
+    if (error.code === 11000) error = handleDuplicateFieldsDB(error);
+    if (error.name === "ValidationError")
+      error = handleValidationErrorDB(error);
+    if (error.name === "JsonWebTokenError") error = handleJWTError();
+    if (error.name === "TokenExpiredError") error = handleJWTExpiredError();
 
     sendErrorProd(error, res);
   }
 };
 
-export default globalErrorHandler;
+module.exports = globalErrorHandler;
