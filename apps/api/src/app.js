@@ -22,20 +22,21 @@ app.use(express.json());
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
+const version = process.env.VERSION;
 
 // Health Check
-app.get("/api/health", (req, res) => {
+app.get(`/api/${version}/health`, (req, res) => {
   res.json({ success: true, service: "tenawork-api" });
 });
 
 // Routes
-app.use("/api/auth", authRoutes);
-app.use("/api/employees", employeeRoutes);
-app.use("/api/employers", employerRoutes);
-app.use("/api/jobs", jobRoutes);
-app.use("/api/match", matchRoutes);
-app.use("/api/applications", applicationRoutes);
-app.use("/api/conversations", conversationRoutes);
+app.use(`/api/${version}/auth`, authRoutes);
+app.use(`/api/${version}/employees`, employeeRoutes);
+app.use(`/api/${version}/employers`, employerRoutes);
+app.use(`/api/${version}/jobs`, jobRoutes);
+app.use(`/api/${version}/match`, matchRoutes);
+app.use(`/api/${version}/applications`, applicationRoutes);
+app.use(`/api/${version}/conversations`, conversationRoutes);
 
 app.all("*", (req, res, next) => {
   next(new ApiError(`Can't find ${req.originalUrl} on this server!`, 404));

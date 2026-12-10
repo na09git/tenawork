@@ -1,14 +1,9 @@
-// Unhandled promise rejections and uncaught exceptions are critical errors that can leave your application in an inconsistent state. It's important to handle them properly to avoid unexpected behavior.
-
 process.on("uncaughtException", (err) => {
   console.error("UNCAUGHT EXCEPTION! 💥 Shutting down...");
   console.error(err.name, err.message);
   console.error(err.stack);
   process.exit(1); // Exit immediately because the app is in an unclean state
 });
-
-const dotenv = require("dotenv");
-dotenv.config();
 
 const app = require("./app");
 
