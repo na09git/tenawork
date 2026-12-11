@@ -14,24 +14,25 @@ const verifyJobOwnership = async (jobId, employerId) => {
 };
 
 const getJobs = catchAsync(async (req, res) => {
-  const jobs = await Job.findAllActive(req.query);
+  const { jobs, pagination } = await Job.findAllActive(req.query);
 
   res.status(200).json({
     success: true,
     data: jobs,
+    pagination,
   });
 });
 
 const getMyJobs = catchAsync(async (req, res) => {
-  if (req.user.role !== "EMPLOYER") {
-    throw new ApiError("Forbidden", 403);
-  }
-
-  const jobs = await Job.findActiveByEmployer(req.user.id);
+  const { jobs, pagination } = await Job.findActiveByEmployer(
+    req.user.id,
+    req.query,
+  );
 
   res.status(200).json({
     success: true,
     data: jobs,
+    pagination,
   });
 });
 

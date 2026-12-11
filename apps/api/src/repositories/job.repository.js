@@ -14,6 +14,13 @@ const UPDATABLE_FIELDS = {
   isActive: "is_active",
 };
 
+const SORT_OPTIONS = {
+  newest: "created_at DESC",
+  oldest: "created_at ASC",
+  salaryHigh: "salary_max DESC NULLS LAST",
+  salaryLow: "salary_min ASC NULLS LAST",
+};
+
 const findById = async (jobId) => {
   const result = await query(`SELECT * FROM jobs WHERE id = $1`, [jobId]);
   return result.rows[0] || null;
@@ -34,58 +41,117 @@ const findAllActive = async ({
   keyword,
   salaryMin,
   salaryMax,
-}) => {
-  let sql = `SELECT * FROM jobs WHERE is_active = true`;
+  sort = "newest",
+  page = 1,
+  limit = 10,
+} = {}) => {
+  const whereClauses = [`is_active = true`];
   const params = [];
 
   if (keyword) {
     params.push(`%${keyword}%`);
-    sql += ` AND title ILIKE $${params.length}`;
+    whereClauses.push(`title ILIKE $${params.length}`);
   }
 
   if (location) {
     params.push(location);
-    sql += ` AND location ILIKE $${params.length}`;
+    whereClauses.push(`location ILIKE $${params.length}`);
   }
 
   if (workType) {
     params.push(workType);
-    sql += ` AND work_type = $${params.length}`;
+    whereClauses.push(`work_type = $${params.length}`);
   }
 
   if (institutionType) {
     params.push(institutionType);
-    sql += ` AND institution_type = $${params.length}`;
+    whereClauses.push(`institution_type = $${params.length}`);
   }
 
-  if (salaryMin) {
+  if (salaryMin !== undefined && salaryMin !== "") {
     params.push(Number(salaryMin));
-    sql += ` AND salary_max >= $${params.length}`;
+    whereClauses.push(`salary_max >= $${params.length}`);
   }
 
-  if (salaryMax) {
+  if (salaryMax !== undefined && salaryMax !== "") {
     params.push(Number(salaryMax));
-    sql += ` AND salary_min <= $${params.length}`;
+    whereClauses.push(`salary_min <= $${params.length}`);
   }
 
-  sql += ` ORDER BY created_at DESC`;
+  const whereSql = whereClauses.join(" AND ");
 
-  const result = await query(sql, params);
-  return result.rows;
+  const countResult = await query(
+    `SELECT COUNT(*)::int AS total FROM jobs WHERE ${whereSql}`,
+    params,
+  );
+  const total = countResult.rows[0].total;
+
+  const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
+
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+  const offset = (safePage - 1) * safeLimit;
+
+  params.push(safeLimit, offset);
+  const dataSql = `
+    SELECT * FROM jobs
+    WHERE ${whereSql}
+    ORDER BY ${orderBy}
+    LIMIT $${params.length - 1} OFFSET $${params.length}
+  `;
+
+  const result = await query(dataSql, params);
+
+  return {
+    jobs: result.rows,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      pages: Math.ceil(total / safeLimit),
+    },
+  };
 };
 
-const findActiveByEmployer = async (employerId) => {
-  const result = await query(
-    `SELECT j.*,
-            COUNT(a.id)::int AS applicant_count
-     FROM jobs j
-     LEFT JOIN applications a ON a.job_id = j.id
-     WHERE j.employer_id = $1 AND j.is_active = true
-     GROUP BY j.id
-     ORDER BY j.created_at DESC`,
-    [employerId],
-  );
-  return result.rows;
+const findActiveByEmployer = async (
+  employerId,
+  { page = 1, limit = 10 } = {},
+) => {
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+  const offset = (safePage - 1) * safeLimit;
+
+  const [dataRes, countRes] = await Promise.all([
+    query(
+      `SELECT j.*,
+              COUNT(a.id)::int AS applicant_count
+       FROM jobs j
+       LEFT JOIN applications a ON a.job_id = j.id
+       WHERE j.employer_id = $1 AND j.is_active = true
+       GROUP BY j.id
+       ORDER BY j.created_at DESC
+       LIMIT $2 OFFSET $3`,
+      [employerId, safeLimit, offset],
+    ),
+    query(
+      `SELECT COUNT(*)::int AS total
+       FROM jobs
+       WHERE employer_id = $1 AND is_active = true`,
+      [employerId],
+    ),
+  ]);
+
+  const total = countRes.rows[0].total;
+
+  return {
+    jobs: dataRes.rows,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      pages: Math.ceil(total / safeLimit),
+    },
+  };
 };
 
 const create = async (employerId, jobData) => {

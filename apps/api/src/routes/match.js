@@ -1,16 +1,19 @@
-// ACTION: CREATE
-// FILE: src/routes/match.js
-const express = require('express');
-const { getEmployeeMatches, getEmployerMatches, dismissMatch, restoreMatch } = require('../controllers/matchController');
-const authGuard = require('../middleware/authGuard');
+const express = require("express");
+const {
+  getEmployeeMatches,
+  getEmployerMatches,
+  dismissMatch,
+  restoreMatch,
+} = require("../controllers/matchController");
+const { requireAuth, authorize } = require("../middleware/auth.middleware");
 
 const router = express.Router();
 
-router.use(authGuard);
+router.use(requireAuth);
 
-router.post('/employee', getEmployeeMatches);
-router.post('/employer', getEmployerMatches);
-router.post('/dismiss', dismissMatch);
-router.post('/restore', restoreMatch);
+router.post("/employee", authorize("EMPLOYEE"), getEmployeeMatches);
+router.post("/employer", authorize("EMPLOYER"), getEmployerMatches);
+router.post("/dismiss", authorize("EMPLOYEE"), dismissMatch);
+router.post("/restore", authorize("EMPLOYEE"), restoreMatch);
 
 module.exports = router;

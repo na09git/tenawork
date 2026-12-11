@@ -6,10 +6,6 @@ const catchAsync = require("../utils/catchAsync");
 const ApiError = require("../utils/apiError");
 
 const getEmployeeMatches = catchAsync(async (req, res) => {
-  if (req.user.role !== "EMPLOYEE") {
-    throw new ApiError("Forbidden", 403);
-  }
-
   const userId = req.user.id;
   const profile = await EmployeeProfile.findByUserId(userId);
 
@@ -22,6 +18,7 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
   if (jobs.length === 0) {
     return res.status(200).json({
       success: true,
+      length: 0,
       data: [],
     });
   }
@@ -43,16 +40,13 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
 
   res.status(200).json({
     success: true,
+    length: topMatches.length,
     data: topMatches,
   });
 });
 
 const getEmployerMatches = catchAsync(async (req, res) => {
-  if (req.user.role !== "EMPLOYER") {
-    throw new ApiError("Forbidden", 403);
-  }
-
-  let { desiredProfile } = req.body;
+  let { desiredProfile } = req.body || {};
 
   if (!desiredProfile || Object.keys(desiredProfile).length === 0) {
     const latestJob = await Job.findLatestActiveByEmployer(req.user.id);
@@ -61,8 +55,8 @@ const getEmployerMatches = catchAsync(async (req, res) => {
       desiredProfile = {
         location: latestJob.location,
         work_type: latestJob.work_type,
-        salary_offer_min: latestJob.salary_min,
-        salary_offer_max: latestJob.salary_max,
+        salary_min: latestJob.salary_min,
+        salary_max: latestJob.salary_max,
         institution_type: latestJob.institution_type,
         languages: latestJob.languages,
         culture: latestJob.culture,
@@ -79,6 +73,7 @@ const getEmployerMatches = catchAsync(async (req, res) => {
   if (candidates.length === 0) {
     return res.status(200).json({
       success: true,
+      length: 0,
       data: [],
     });
   }
@@ -89,8 +84,10 @@ const getEmployerMatches = catchAsync(async (req, res) => {
   const topMatches = matches.slice(0, 10).map((match) => {
     const fullCandidate = candidates.find(
       (candidate) =>
-        String(candidate.id) ===
-        String(match.candidate_id || match.candidateId || match.id),
+        String(candidate.user_id || candidate.id) ===
+        String(
+          match.candidate_id || match.candidateId || match.user_id || match.id,
+        ),
     );
 
     return {
@@ -101,16 +98,13 @@ const getEmployerMatches = catchAsync(async (req, res) => {
 
   res.status(200).json({
     success: true,
+    length: topMatches.length,
     data: topMatches,
   });
 });
 
 const dismissMatch = catchAsync(async (req, res) => {
-  if (req.user.role !== "EMPLOYEE") {
-    throw new ApiError("Forbidden", 403);
-  }
-
-  const { jobId } = req.body;
+  const { jobId } = req.body || {};
   if (!jobId) {
     throw new ApiError("Job ID is required", 400);
   }
@@ -124,11 +118,7 @@ const dismissMatch = catchAsync(async (req, res) => {
 });
 
 const restoreMatch = catchAsync(async (req, res) => {
-  if (req.user.role !== "EMPLOYEE") {
-    throw new ApiError("Forbidden", 403);
-  }
-
-  const { jobId } = req.body;
+  const { jobId } = req.body || {};
   if (!jobId) {
     throw new ApiError("Job ID is required", 400);
   }

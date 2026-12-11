@@ -56,10 +56,6 @@ const getApplications = catchAsync(async (req, res, next) => {
 });
 
 const getJobApplicants = catchAsync(async (req, res, next) => {
-  if (req.user.role !== "EMPLOYER") {
-    return next(new ApiError("Forbidden", 403));
-  }
-
   const { jobId } = req.params;
   const job = await Job.findById(jobId);
 

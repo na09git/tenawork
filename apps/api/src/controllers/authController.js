@@ -45,7 +45,7 @@ const refresh = catchAsync(async (req, res, next) => {
     return next(new ApiError("Refresh token required", 401));
   }
 
-  const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
+  const decoded = verifyToken(refreshToken, process.env.JWT_SECRET);
   const { accessToken } = generateTokens(
     {
       id: decoded.id,

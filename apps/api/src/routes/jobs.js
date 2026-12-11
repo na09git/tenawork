@@ -5,6 +5,7 @@ const {
   createJob,
   updateJob,
   deleteJob,
+  getMyJobs,
 } = require("../controllers/jobController");
 const { getJobApplicants } = require("../controllers/applicationController");
 const { requireAuth, authorize } = require("../middleware/auth.middleware");
@@ -17,6 +18,7 @@ router.get("/:id", getJobById);
 
 // Protected routes (EMPLOYER only)
 router.use(requireAuth, authorize("EMPLOYER"));
+router.get("/my-jobs", getMyJobs);
 
 router.get("/:jobId/applications", getJobApplicants);
 router.post("/", createJob);

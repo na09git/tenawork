@@ -4,12 +4,12 @@ const extractToken = require("../utils/extractToken");
 
 const requireAuth = (req, res, next) => {
   const token = extractToken(req);
-  console.log("variable", process.env.JWT_ACCESS_SECRET);
+  console.log("variable", process.env.JWT_REFRESH_SECRET);
   if (!token) {
     return next(new ApiError("Unauthorized: No token provided", 401));
   }
 
-  const payload = verifyToken(token, process.env.JWT_ACCESS_SECRET);
+  const payload = verifyToken(token, process.env.JWT_SECRET);
   if (!payload) {
     return next(new ApiError("Invalid or expired token", 401));
   }
@@ -46,7 +46,7 @@ const optionalAuth = (req, res, next) => {
   const token = extractToken(req);
   if (!token) return next();
 
-  const payload = verifyToken(token, process.env.JWT_ACCESS_SECRET);
+  const payload = verifyToken(token, process.env.JWT_SECRET);
   if (payload) {
     req.user = {
       id: payload.id || payload.sub,
