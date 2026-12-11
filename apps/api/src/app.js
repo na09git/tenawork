@@ -1,10 +1,10 @@
 const express = require("express");
-
-// Third-party middleware
-
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
+const helmet = require("helmet");
+const xss = require("xss");
+const hpp = require("hpp");
 
 const authRoutes = require("./routes/auth");
 const employeeRoutes = require("./routes/employees");
@@ -18,24 +18,70 @@ const errorHandler = require("./middleware/error.middleware");
 const { generalLimiter } = require("./middleware/rateLimit.middleware");
 
 const app = express();
-// Middleware
-app.use(cors({ origin: "*" }));
-app.use(express.json());
+
+// 1. Security HTTP headers
+app.use(helmet());
+
+// 2. CORS (Allow cookies/credentials from your frontend)
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    credentials: true,
+  }),
+);
+
+// 3. Body & Cookie Parsers
+app.use(express.json({ limit: "10kb" }));
 app.use(cookieParser());
 
+// 4. XSS Sanitization Middleware (xss is a function, so wrap it in middleware)
+const sanitizeObject = (obj) => {
+  if (!obj || typeof obj !== "object") return obj;
+  for (const key in obj) {
+    if (key.toLowerCase().includes("password")) continue; // Don't alter passwords
+    if (typeof obj[key] === "string") {
+      obj[key] = xss(obj[key]);
+    } else if (typeof obj[key] === "object") {
+      sanitizeObject(obj[key]);
+    }
+  }
+  return obj;
+};
+
+app.use((req, res, next) => {
+  if (req.body) sanitizeObject(req.body);
+  next();
+});
+
+// 5. HTTP Parameter Pollution (Safe for both Express 4 and Express 5)
+const hppMiddleware = hpp({
+  whitelist: ["location", "experience", "salary", "jobType"], // Add job filter fields you allow multiple values for
+});
+
+app.use((req, res, next) => {
+  Object.defineProperty(req, "query", {
+    value: { ...req.query },
+    writable: true,
+    configurable: true,
+  });
+  hppMiddleware(req, res, next);
+});
+
+// 6. Logging & Rate Limiting
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
-const version = process.env.VERSION;
+
+const version = process.env.VERSION || "v1";
 
 // Health Check
 app.get(`/api/${version}/health`, (req, res) => {
   res.json({ success: true, service: "tenawork-api" });
 });
 
-app.use(generalLimiter);
+app.use(`/api/${version}`, generalLimiter);
 
-// Routes
+// 7. Routes
 app.use(`/api/${version}/auth`, authRoutes);
 app.use(`/api/${version}/employees`, employeeRoutes);
 app.use(`/api/${version}/employers`, employerRoutes);
@@ -44,11 +90,12 @@ app.use(`/api/${version}/match`, matchRoutes);
 app.use(`/api/${version}/applications`, applicationRoutes);
 app.use(`/api/${version}/conversations`, conversationRoutes);
 
-app.all("*", (req, res, next) => {
+// 8. 404 Catch-All (Works in both Express 4 & Express 5 without wildcard syntax errors)
+app.use((req, res, next) => {
   next(new ApiError(`Can't find ${req.originalUrl} on this server!`, 404));
 });
 
-// Error Handling
+// 9. Global Error Handling
 app.use(errorHandler);
 
 module.exports = app;
