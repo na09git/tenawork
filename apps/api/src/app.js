@@ -4,6 +4,7 @@ const express = require("express");
 
 const cors = require("cors");
 const morgan = require("morgan");
+const cookieParser = require("cookie-parser");
 
 const authRoutes = require("./routes/auth");
 const employeeRoutes = require("./routes/employees");
@@ -14,11 +15,14 @@ const applicationRoutes = require("./routes/applications");
 const conversationRoutes = require("./routes/conversations");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
+const { generalLimiter } = require("./middleware/rateLimit.middleware");
 
 const app = express();
 // Middleware
 app.use(cors({ origin: "*" }));
 app.use(express.json());
+app.use(cookieParser());
+
 if (process.env.NODE_ENV === "development") {
   app.use(morgan("dev"));
 }
@@ -28,6 +32,8 @@ const version = process.env.VERSION;
 app.get(`/api/${version}/health`, (req, res) => {
   res.json({ success: true, service: "tenawork-api" });
 });
+
+app.use(generalLimiter);
 
 // Routes
 app.use(`/api/${version}/auth`, authRoutes);

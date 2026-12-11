@@ -9,7 +9,7 @@ const register = catchAsync(async (req, res, next) => {
   const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await User.createWithProfile({ email, hashedPassword, role });
-  const tokens = generateTokens(user);
+  const tokens = generateTokens(user, res);
 
   res.status(201).json({
     success: true,
@@ -30,7 +30,7 @@ const login = catchAsync(async (req, res, next) => {
     return next(new ApiError("Invalid credentials", 401));
   }
 
-  const tokens = generateTokens(user);
+  const tokens = generateTokens(user, res);
   delete user.password;
 
   res.json({
@@ -46,11 +46,14 @@ const refresh = catchAsync(async (req, res, next) => {
   }
 
   const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
-  const { accessToken } = generateTokens({
-    id: decoded.id,
-    email: decoded.email,
-    role: decoded.role,
-  });
+  const { accessToken } = generateTokens(
+    {
+      id: decoded.id,
+      email: decoded.email,
+      role: decoded.role,
+    },
+    res,
+  );
 
   res.json({
     success: true,

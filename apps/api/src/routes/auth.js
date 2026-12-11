@@ -2,8 +2,10 @@ const express = require("express");
 const { body } = require("express-validator");
 const validate = require("../middleware/validate");
 const { register, login, refresh } = require("../controllers/authController");
+const { authLimiter } = require("../middleware/rateLimit.middleware");
 
 const router = express.Router();
+router.use(authLimiter);
 
 router.post(
   "/register",
