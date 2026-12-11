@@ -3,11 +3,27 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
   font-family: "Manrope", sans-serif;
   color: #142d4e;
   background: #f5f8fc;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  font-optical-sizing: auto;
+
+  /* Core Brand Palette */
+  --tena-primary: #142d4e;
+  --tena-accent: #18a999;
+  --tena-bg: #f5f8fc;
+  --tena-surface: #ffffff;
+  --tena-text: #243247;
+  --tena-secondary: #e7eff7;
+
+  /* Supporting UI & Status Tokens */
+  --tena-accent-soft: #e6f7f5;
+  --tena-text-muted: #64748b;
+  --tena-warning: #b45309;
+  --tena-warning-soft: #fef3c7;
 }
 
 * {
@@ -18,4 +34,23 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: #fff;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+::selection {
+  color: #142d4e;
+  background: #bceee4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-bg-motion {
+    animation: none !important;
+  }
 }

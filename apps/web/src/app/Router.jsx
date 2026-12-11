@@ -1,10 +1,10 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import LandingPage from "@/features/landing/LandingPage.jsx";
 
 export default function Router() {
   return (
     <Routes>
-      <Route path="/" element={<main className="min-h-screen" />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<LandingPage />} />
     </Routes>
   );
 }
