@@ -1,13 +1,11 @@
-import { BrowserRouter } from "react-router-dom";
+import { RouterProvider } from "react-router-dom";
 import Providers from "./Providers.jsx";
-import Router from "./Router.jsx";
+import { router } from "./Router.jsx";
 
 export default function App() {
   return (
     <Providers>
-      <BrowserRouter>
-        <Router />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </Providers>
   );
 }

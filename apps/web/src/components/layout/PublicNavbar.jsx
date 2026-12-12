@@ -28,7 +28,7 @@ function NavItem({ item, className, onClick }) {
   );
 }
 
-export default function PublicNavbar({ onAuthOpen }) {
+export default function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeMenu = () => setMobileOpen(false);
 
@@ -49,11 +49,6 @@ export default function PublicNavbar({ onAuthOpen }) {
       desktop.removeEventListener("change", onResize);
     };
   }, [mobileOpen]);
-
-  function openLogin() {
-    closeMenu();
-    onAuthOpen("login");
-  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E7EFF7] bg-white/95 backdrop-blur-xs">
@@ -80,24 +75,14 @@ export default function PublicNavbar({ onAuthOpen }) {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          {onAuthOpen ? (
-            <button
-              type="button"
-              onClick={openLogin}
-              className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
-            >
-              Log In
-            </button>
-          ) : (
-            <Link
-              to="/login"
-              className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
-            >
-              Log In
-            </Link>
-          )}
           <Link
-            to="/register?role=PROFESSIONAL"
+            to="/login"
+            className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
+          >
+            Log In
+          </Link>
+          <Link
+            to="/register?role=EMPLOYEE"
             className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
           >
             Sign Up as Clinician
@@ -169,25 +154,15 @@ export default function PublicNavbar({ onAuthOpen }) {
             </nav>
 
             <div className="mt-5 flex flex-col gap-3">
-              {onAuthOpen ? (
-                <button
-                  type="button"
-                  onClick={openLogin}
-                  className="w-full rounded-lg border border-[#E7EFF7] py-3 text-sm font-semibold text-[#243247]"
-                >
-                  Log In
-                </button>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={closeMenu}
-                  className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
-                >
-                  Log In
-                </Link>
-              )}
               <Link
-                to="/register?role=PROFESSIONAL"
+                to="/login"
+                onClick={closeMenu}
+                className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/register?role=EMPLOYEE"
                 onClick={closeMenu}
                 className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
               >
