@@ -1,146 +1,120 @@
+import { Mail } from "lucide-react";
 import { Link } from "react-router-dom";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 
+// "to" uses the router; "href" is for anchors on the home page
+const COLUMNS = [
+  {
+    title: "Platform",
+    links: [
+      { label: "Browse jobs", to: "/jobs" },
+      { label: "Post a role", to: "/register?role=EMPLOYER" },
+      { label: "AI matching", href: "/#ai-matching" },
+      { label: "Pricing", href: "/#pricing" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Clinical guides", href: "/#guides" },
+      { label: "Hospital solutions", to: "/hospitals" },
+      { label: "Verification", href: "/#verification" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { label: "About NTS", href: "/#about-nts" },
+      { label: "Careers", href: "/#careers" },
+      { label: "Newsroom", href: "/#newsroom" },
+    ],
+  },
+];
+
+const LEGAL = [
+  { label: "Privacy Policy", to: "/privacy" },
+  { label: "Terms of Service", to: "/terms" },
+  { label: "Security", to: "/security" },
+  { label: "Compliance", to: "/compliance" },
+];
+
+const LINK_CLASS =
+  "rounded-sm transition hover:underline hover:underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
+
+function FooterLink({ label, to, href }) {
+  return to ? (
+    <Link to={to} className={LINK_CLASS}>
+      {label}
+    </Link>
+  ) : (
+    <a href={href} className={LINK_CLASS}>
+      {label}
+    </a>
+  );
+}
+
 export default function PublicFooter() {
   return (
-    <footer className="bg-[#142D4E] text-white">
+    <footer className="bg-[#0F766E] text-white">
       <div className="mx-auto max-w-7xl px-5 pb-8 pt-14 sm:px-8 lg:px-12">
-        <div className="grid gap-10 md:grid-cols-12">
-          {/* Brand Column */}
-          <div className="md:col-span-4">
+        <div className="grid grid-cols-2 gap-10 md:grid-cols-12">
+          <div className="col-span-2 md:col-span-5">
             <Link
               to="/"
               aria-label="TenaWork home"
               className="inline-flex items-center gap-2.5"
             >
-              <TenaWorkLogo />
-              <span className="font-display text-lg font-extrabold tracking-tight text-white">
+              <span className="inline-flex rounded-lg bg-white p-1.5">
+                <TenaWorkLogo />
+              </span>
+              <span className="font-display text-xl font-extrabold tracking-tight text-white">
                 TenaWork
               </span>
             </Link>
-            <p className="mt-3 text-xs leading-relaxed text-slate-300">
-              Nile Technology Solutions (NTS)
+            <p className="mt-4 max-w-xs text-sm leading-relaxed">
+              Connecting healthcare talent with leading institutions.
             </p>
             <a
               href="mailto:contact@tenawork.com"
-              className="mt-1 inline-block text-xs font-medium text-[#18A999] hover:underline"
+              className={`mt-5 inline-flex items-center gap-2 text-sm font-bold ${LINK_CLASS}`}
             >
+              <Mail className="h-4 w-4" />
               contact@tenawork.com
             </a>
           </div>
 
-          {/* Platform Links */}
-          <div className="md:col-span-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Platform
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-xs text-slate-300">
-              <li>
-                <Link to="/jobs" className="transition hover:text-white">
-                  Browse Jobs
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/register?role=EMPLOYER"
-                  className="transition hover:text-white"
-                >
-                  Post a Role
-                </Link>
-              </li>
-              <li>
-                <a href="/#ai-matching" className="transition hover:text-white">
-                  AI Engine
-                </a>
-              </li>
-              <li>
-                <a href="/#pricing" className="transition hover:text-white">
-                  Pricing
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Resources Links */}
-          <div className="md:col-span-3">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Resources
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-xs text-slate-300">
-              <li>
-                <a href="/#guides" className="transition hover:text-white">
-                  Clinical Guides
-                </a>
-              </li>
-              <li>
-                <Link to="/hospitals" className="transition hover:text-white">
-                  Hospital Solutions
-                </Link>
-              </li>
-              <li>
-                <a
-                  href="/#verification"
-                  className="transition hover:text-white"
-                >
-                  Verification
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Company Links */}
-          <div className="md:col-span-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Company
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-xs text-slate-300">
-              <li>
-                <a href="/#about-nts" className="transition hover:text-white">
-                  About NTS
-                </a>
-              </li>
-              <li>
-                <a href="/#careers" className="transition hover:text-white">
-                  Careers
-                </a>
-              </li>
-              <li>
-                <a href="/#newsroom" className="transition hover:text-white">
-                  Newsroom
-                </a>
-              </li>
-              <li>
-                <a href="/#compliance" className="transition hover:text-white">
-                  Compliance
-                </a>
-              </li>
-            </ul>
-          </div>
+          {COLUMNS.map((column) => (
+            <nav
+              key={column.title}
+              aria-label={column.title}
+              className="md:col-span-2 lg:last:col-span-3 lg:last:pl-8"
+            >
+              <h3 className="font-display text-base font-extrabold">
+                {column.title}
+              </h3>
+              <ul className="mt-4 space-y-3 text-sm font-medium">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    <FooterLink {...link} />
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
         </div>
 
-        {/* Bottom Copyright & Legal Strip */}
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-[11px] text-slate-400 sm:flex-row">
+        <div className="mt-12 flex flex-col gap-4 border-t border-white/30 pt-6 text-xs font-medium lg:flex-row lg:items-center lg:justify-between">
           <p>
             © {new Date().getFullYear()} Nile Technology Solutions (NTS). All
             rights reserved.
           </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link to="/privacy" className="hover:text-white">
-              Privacy Policy
-            </Link>
-            <span>•</span>
-            <Link to="/terms" className="hover:text-white">
-              Terms of Service
-            </Link>
-            <span>•</span>
-            <Link to="/security" className="hover:text-white">
-              Security
-            </Link>
-            <span>•</span>
-            <Link to="/compliance" className="hover:text-white">
-              Compliance
-            </Link>
-          </div>
+          <ul className="flex flex-wrap gap-x-6 gap-y-2">
+            {LEGAL.map((link) => (
+              <li key={link.label}>
+                <FooterLink {...link} />
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </footer>

@@ -3,9 +3,9 @@ import PublicNavbar from "@/components/layout/PublicNavbar.jsx";
 import PublicFooter from "@/components/layout/PublicFooter.jsx";
 import AuthModal from "@/features/auth/components/AuthModal.jsx";
 import HeroSection from "./components/HeroSection.jsx";
-import HowItWorks from "./components/HowItWorks.jsx";
-import DualBenefits from "./components/DualBenefits.jsx";
-import AiEngineSection from "./components/AiEngineSection.jsx";
+import ForOrganizations from "./components/ForOrganization.jsx";
+import ForSeekers from "./components/ForSeeker.jsx";
+import FaqSection from "./components/FaqSection.jsx";
 import Testimonials from "./components/Testimonials.jsx";
 
 export default function LandingPage() {
@@ -21,10 +21,10 @@ export default function LandingPage() {
       <PublicNavbar onAuthOpen={openAuth} />
       <main>
         <HeroSection onAuthOpen={openAuth} />
-        <HowItWorks />
-        <DualBenefits onAuthOpen={openAuth} />
-        <AiEngineSection />
+        <ForOrganizations onAuthOpen={openAuth} />
+        <ForSeekers />
         <Testimonials />
+        <FaqSection />
       </main>
       <PublicFooter />
       <AuthModal

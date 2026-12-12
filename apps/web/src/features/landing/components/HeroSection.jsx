@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import MetricsMarquee from "./MetricsMarque";
 
 const METRICS = [
   {
@@ -283,36 +284,7 @@ export default function HeroSection() {
         </div>
       </section>
 
-      {/* 4-Column Metrics Bar Directly Below Hero */}
-      <section
-        aria-label="TenaWork network statistics"
-        className="border-b border-[#E7EFF7] bg-[#F5F8FC]/60 px-5 py-6 sm:px-8 lg:px-12"
-      >
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 sm:grid-cols-4">
-          {METRICS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="flex items-center justify-center gap-3"
-              >
-                <Icon
-                  className="h-6 w-6 shrink-0 text-slate-400"
-                  strokeWidth={1.5}
-                />
-                <div>
-                  <strong className="block font-display text-lg font-extrabold leading-tight text-[#142D4E] sm:text-xl">
-                    {item.value}
-                  </strong>
-                  <span className="block text-xs font-medium text-slate-500">
-                    {item.label}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <MetricsMarquee />
     </div>
   );
 }

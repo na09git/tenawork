@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Globe, Menu, X } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 
 const NAV_LINKS = [
@@ -10,72 +9,81 @@ const NAV_LINKS = [
   { label: "About NTS", href: "/#about-nts" },
 ];
 
+const DESKTOP_LINK =
+  "text-xs font-semibold text-[#243247]/80 transition hover:text-[#18A999]";
+const MOBILE_LINK =
+  "block border-b border-[#E7EFF7] py-4 text-base font-semibold text-[#243247] active:text-[#18A999]";
+const BAR =
+  "absolute left-0 h-0.5 w-5 rounded-full bg-current transition-all duration-300 ease-in-out motion-reduce:transition-none";
+
+function NavItem({ item, className, onClick }) {
+  return item.to ? (
+    <Link to={item.to} className={className} onClick={onClick}>
+      {item.label}
+    </Link>
+  ) : (
+    <a href={item.href} className={className} onClick={onClick}>
+      {item.label}
+    </a>
+  );
+}
+
 export default function PublicNavbar({ onAuthOpen }) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [lang, setLang] = useState("EN");
+  const closeMenu = () => setMobileOpen(false);
+
+  // While open: lock page scroll, close on Escape or when the screen gets wide
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const previousOverflow = document.body.style.overflow;
+    const onKey = (e) => e.key === "Escape" && closeMenu();
+    const onResize = (e) => e.matches && closeMenu();
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onResize);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onResize);
+    };
+  }, [mobileOpen]);
+
+  function openLogin() {
+    closeMenu();
+    onAuthOpen("login");
+  }
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E7EFF7] bg-white/95 backdrop-blur-xs">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
-        {/* Left: TenaWork Logo + Subtitle */}
         <Link
           to="/"
           aria-label="TenaWork home"
+          onClick={closeMenu}
           className="flex shrink-0 items-center gap-2.5"
         >
           <TenaWorkLogo />
-          <div className="leading-none">
-            <span className="block font-display text-base font-extrabold tracking-tight text-[#142D4E]">
-              TenaWork
-            </span>
-          </div>
+          <span className="font-display text-base font-extrabold tracking-tight text-[#142D4E]">
+            TenaWork
+          </span>
         </Link>
 
-        {/* Center: Desktop Navigation Links */}
         <nav
           aria-label="Primary navigation"
           className="hidden items-center gap-7 lg:flex"
         >
-          {NAV_LINKS.map((item) =>
-            item.to ? (
-              <Link
-                key={item.label}
-                to={item.to}
-                className="text-xs font-semibold text-[#243247]/80 transition hover:text-[#18A999]"
-              >
-                {item.label}
-              </Link>
-            ) : (
-              <a
-                key={item.label}
-                href={item.href}
-                className="text-xs font-semibold text-[#243247]/80 transition hover:text-[#18A999]"
-              >
-                {item.label}
-              </a>
-            ),
-          )}
+          {NAV_LINKS.map((item) => (
+            <NavItem key={item.label} item={item} className={DESKTOP_LINK} />
+          ))}
         </nav>
 
-        {/* Right: Language Selector + Auth Action Buttons */}
         <div className="hidden items-center gap-3 lg:flex">
-          {/* Language Pill */}
-          <button
-            type="button"
-            onClick={() => setLang(lang === "EN" ? "AM" : "EN")}
-            aria-label="Switch language"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E7EFF7] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#243247] transition hover:bg-[#F5F8FC]"
-          >
-            <Globe className="h-3.5 w-3.5 text-slate-400" />
-            <span>{lang}</span>
-            <ChevronDown className="h-3 w-3 text-slate-400" />
-          </button>
-
-          {/* Log In */}
           {onAuthOpen ? (
             <button
               type="button"
-              onClick={() => onAuthOpen("login")}
+              onClick={openLogin}
               className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
             >
               Log In
@@ -88,92 +96,114 @@ export default function PublicNavbar({ onAuthOpen }) {
               Log In
             </Link>
           )}
-
-          {/* Sign Up as Clinician (Outlined Button) */}
           <Link
             to="/register?role=PROFESSIONAL"
-            className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] shadow-2xs transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
+            className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
           >
             Sign Up as Clinician
           </Link>
-
-          {/* Hire Talent (Solid Deep Navy Button) */}
           <Link
             to="/register?role=EMPLOYER"
-            className="rounded-lg bg-[#142D4E] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-[#142D4E]/90"
+            className="rounded-lg bg-[#18A999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#142D4E]/90"
           >
             Hire Talent
           </Link>
         </div>
 
-        {/* Mobile Menu Toggle */}
+        {/* Hamburger that morphs into an X */}
         <button
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
-          aria-label="Toggle navigation menu"
+          aria-label={mobileOpen ? "Close menu" : "Open menu"}
           aria-expanded={mobileOpen}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E7EFF7] text-[#142D4E] lg:hidden"
+          aria-controls="mobile-menu"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-[#E7EFF7] text-[#142D4E] lg:hidden"
         >
-          {mobileOpen ? (
-            <X className="h-5 w-5" />
-          ) : (
-            <Menu className="h-5 w-5" />
-          )}
+          <span aria-hidden="true" className="relative block h-3.5 w-5">
+            <span
+              className={`${BAR} ${mobileOpen ? "top-1.5 rotate-45" : "top-0"}`}
+            />
+            <span
+              className={`${BAR} top-1.5 ${mobileOpen ? "opacity-0" : "opacity-100"}`}
+            />
+            <span
+              className={`${BAR} ${mobileOpen ? "top-1.5 -rotate-45" : "top-3"}`}
+            />
+          </span>
         </button>
       </div>
 
-      {/* Mobile Dropdown Drawer */}
-      {mobileOpen && (
-        <div className="border-t border-[#E7EFF7] bg-white px-5 py-4 lg:hidden">
-          <nav className="flex flex-col gap-3">
-            {NAV_LINKS.map((item) =>
-              item.to ? (
-                <Link
-                  key={item.label}
-                  to={item.to}
-                  onClick={() => setMobileOpen(false)}
-                  className="py-1 text-sm font-semibold text-[#243247]"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="py-1 text-sm font-semibold text-[#243247]"
-                >
-                  {item.label}
-                </a>
-              ),
-            )}
-          </nav>
+      {/* Dimmed backdrop */}
+      <div
+        aria-hidden="true"
+        onClick={closeMenu}
+        className={`absolute inset-x-0 top-full h-screen bg-[#142D4E]/40 transition-all duration-300 motion-reduce:transition-none lg:hidden ${
+          mobileOpen ? "visible opacity-100" : "invisible opacity-0"
+        }`}
+      />
 
-          <div className="mt-4 flex flex-col gap-2.5 border-t border-[#E7EFF7] pt-4">
-            <Link
-              to="/login"
-              onClick={() => setMobileOpen(false)}
-              className="w-full rounded-lg border border-[#E7EFF7] py-2 text-center text-xs font-semibold text-[#243247]"
-            >
-              Log In
-            </Link>
-            <Link
-              to="/register?role=PROFESSIONAL"
-              onClick={() => setMobileOpen(false)}
-              className="w-full rounded-lg border border-[#E7EFF7] bg-[#F5F8FC] py-2 text-center text-xs font-semibold text-[#142D4E]"
-            >
-              Sign Up as Clinician
-            </Link>
-            <Link
-              to="/register?role=EMPLOYER"
-              onClick={() => setMobileOpen(false)}
-              className="w-full rounded-lg bg-[#142D4E] py-2 text-center text-xs font-semibold text-white"
-            >
-              Hire Talent
-            </Link>
+      {/* Menu panel: overlays the page and unrolls from under the bar */}
+      <div
+        id="mobile-menu"
+        className={`absolute inset-x-0 top-full grid bg-white shadow-xl transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:hidden ${
+          mobileOpen ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
+        }`}
+      >
+        <div className="overflow-hidden">
+          <div
+            className={`max-h-[calc(100dvh-4rem)] overflow-y-auto px-5 pb-6 transition-all duration-300 motion-reduce:transition-none ${
+              mobileOpen
+                ? "translate-y-0 opacity-100 delay-75"
+                : "-translate-y-3 opacity-0"
+            }`}
+          >
+            <nav aria-label="Mobile navigation">
+              {NAV_LINKS.map((item) => (
+                <NavItem
+                  key={item.label}
+                  item={item}
+                  className={MOBILE_LINK}
+                  onClick={closeMenu}
+                />
+              ))}
+            </nav>
+
+            <div className="mt-5 flex flex-col gap-3">
+              {onAuthOpen ? (
+                <button
+                  type="button"
+                  onClick={openLogin}
+                  className="w-full rounded-lg border border-[#E7EFF7] py-3 text-sm font-semibold text-[#243247]"
+                >
+                  Log In
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={closeMenu}
+                  className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
+                >
+                  Log In
+                </Link>
+              )}
+              <Link
+                to="/register?role=PROFESSIONAL"
+                onClick={closeMenu}
+                className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
+              >
+                Sign Up as Clinician
+              </Link>
+              <Link
+                to="/register?role=EMPLOYER"
+                onClick={closeMenu}
+                className="w-full rounded-lg bg-[#18A999] py-3 text-center text-sm font-semibold text-white"
+              >
+                Hire Talent
+              </Link>
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }
