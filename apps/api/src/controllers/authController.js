@@ -5,10 +5,15 @@ const catchAsync = require("../utils/catchAsync");
 const { generateTokens, verifyToken } = require("../utils/generateTokens");
 
 const register = catchAsync(async (req, res, next) => {
-  const { email, password, role } = req.body;
+  const { full_name, email, password, role } = req.body;
   const hashedPassword = await bcrypt.hash(password, 12);
 
-  const user = await User.createWithProfile({ email, hashedPassword, role });
+  const user = await User.createWithProfile({
+    email,
+    full_name,
+    hashedPassword,
+    role,
+  });
   const tokens = generateTokens(user, res);
 
   res.status(201).json({

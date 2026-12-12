@@ -1,15 +1,20 @@
 const { pool, query } = require("../config/db");
 
-const createWithProfile = async ({ email, hashedPassword, role }) => {
+const createWithProfile = async ({
+  email,
+  full_name,
+  hashedPassword,
+  role,
+}) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
     const userResult = await client.query(
-      `INSERT INTO users (email, password, role) 
-       VALUES ($1, $2, $3) 
-       RETURNING id, email, role, created_at, updated_at`,
-      [email, hashedPassword, role],
+      `INSERT INTO users (email, full_name, password, role) 
+       VALUES ($1, $2, $3, $4) 
+       RETURNING id, email, full_name, role, created_at, updated_at`,
+      [email, full_name, hashedPassword, role],
     );
     const user = userResult.rows[0];
 
@@ -20,8 +25,8 @@ const createWithProfile = async ({ email, hashedPassword, role }) => {
       );
     } else if (role === "EMPLOYER") {
       await client.query(
-        `INSERT INTO employer_profiles (user_id) VALUES ($1)`,
-        [user.id],
+        `INSERT INTO employer_profiles (user_id, company_name) VALUES ($1, $2)`,
+        [user.id, full_name],
       );
     }
 
@@ -39,9 +44,10 @@ const findByEmail = async (email) => {
   const result = await query(`SELECT * FROM users WHERE email = $1`, [email]);
   return result.rows[0] || null;
 };
+
 const findById = async (userId) => {
   const result = await query(
-    `SELECT id, email, role FROM users WHERE id = $1`,
+    `SELECT id, email, full_name, role FROM users WHERE id = $1`,
     [userId],
   );
   return result.rows[0] || null;

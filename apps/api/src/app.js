@@ -86,7 +86,7 @@ app.use(`/api/${version}/auth`, authRoutes);
 app.use(`/api/${version}/employees`, employeeRoutes);
 app.use(`/api/${version}/employers`, employerRoutes);
 app.use(`/api/${version}/jobs`, jobRoutes);
-app.use(`/api/${version}/match`, matchRoutes);
+app.use(`/api/${version}/matches`, matchRoutes);
 app.use(`/api/${version}/applications`, applicationRoutes);
 app.use(`/api/${version}/conversations`, conversationRoutes);
 

@@ -10,6 +10,7 @@ router.use(authLimiter);
 router.post(
   "/register",
   validate([
+    body("full_name").notEmpty().withMessage("Full name is required"),
     body("email").isEmail().withMessage("Valid email is required"),
     body("password")
       .isLength({ min: 6 })
