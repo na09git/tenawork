@@ -9,7 +9,7 @@ def test_employer_match_endpoint_returns_matches():
     response = client.post(
         "/match/employer",
         json={
-            "desiredProfile": {
+            "desired_profile": {
                 "location": "Addis Ababa",
                 "workType": "Full-time",
                 "salaryOfferMin": 15000,
@@ -22,6 +22,7 @@ def test_employer_match_endpoint_returns_matches():
             "candidates": [
                 {
                     "id": 1,
+                    "user_id": "employee-user-1",
                     "name": "Alem",
                     "location": "Addis Ababa",
                     "workType": "Full-time",
@@ -40,6 +41,9 @@ def test_employer_match_endpoint_returns_matches():
     payload = response.json()
     assert "matches" in payload
     assert len(payload["matches"]) >= 1
+    assert payload["matches"][0]["score"] == 100.0
+    assert payload["matches"][0]["candidateId"] == "employee-user-1"
+    assert "jobId" not in payload["matches"][0]
 
 
 def test_employee_match_endpoint_returns_matches():
@@ -77,3 +81,4 @@ def test_employee_match_endpoint_returns_matches():
     payload = response.json()
     assert "matches" in payload
     assert len(payload["matches"]) >= 1
+    assert payload["matches"][0]["score"] == 100.0

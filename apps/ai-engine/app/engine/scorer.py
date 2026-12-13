@@ -1,3 +1,5 @@
+import re
+
 from app.engine.normalizer import normalize_string, normalize_list
 
 def score_location(pref, actual):
@@ -25,13 +27,13 @@ def score_work_type(pref, actual):
 
 def score_salary(pref_min, pref_max, actual_min, actual_max):
     """ranges overlap = 20, partial overlap = 10, else 0"""
-    if pref_min is None and pref_max is None:
+    if any(value is None for value in (pref_min, pref_max, actual_min, actual_max)):
         return 0.0
     try:
-        p_min = float(pref_min) if pref_min is not None else 0.0
-        p_max = float(pref_max) if pref_max is not None else float('inf')
-        a_min = float(actual_min) if actual_min is not None else 0.0
-        a_max = float(actual_max) if actual_max is not None else float('inf')
+        p_min = float(pref_min)
+        p_max = float(pref_max)
+        a_min = float(actual_min)
+        a_max = float(actual_max)
     except (ValueError, TypeError):
         return 0.0
     
@@ -85,12 +87,12 @@ def score_free_text_bonus(pref_text, actual_text, actual_fields):
     a_text = normalize_string(actual_text)
     
     combined_actual = a_text + " " + " ".join([normalize_string(v) for v in actual_fields if v])
-    combined_actual_words = set(combined_actual.split())
+    combined_actual_words = set(re.findall(r"\b\w+\b", combined_actual.lower()))
     
     if not p or not combined_actual_words:
         return 0.0
         
-    p_words = set(p.split())
+    p_words = set(re.findall(r"\b\w+\b", p.lower()))
     overlap = len(p_words.intersection(combined_actual_words))
     
     score = overlap * 1.0
@@ -122,7 +124,7 @@ def score_match(preferences, item, is_employee_matching=True):
     if is_employee_matching:
         other_fields = [
             item.get('location'), item.get('work_type'), item.get('institution_type'),
-            *item.get('languages', []), item.get('culture'), *item.get('health_priorities', [])
+            *(item.get('languages') or []), item.get('culture'), *(item.get('health_priorities') or [])
         ]
         breakdown['free_text_bonus'] = score_free_text_bonus(
             preferences.get('free_text'),
@@ -134,7 +136,7 @@ def score_match(preferences, item, is_employee_matching=True):
             item.get('location'), 
             *(item.get('work_type', []) if isinstance(item.get('work_type'), list) else [item.get('work_type')]), 
             *(item.get('institution_type', []) if isinstance(item.get('institution_type'), list) else [item.get('institution_type')]),
-            *item.get('languages', []), item.get('culture'), *item.get('health_priorities', [])
+            *(item.get('languages') or []), item.get('culture'), *(item.get('health_priorities') or [])
         ]
         breakdown['free_text_bonus'] = score_free_text_bonus(
             preferences.get('free_text'),

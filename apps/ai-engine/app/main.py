@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.engine.normalizer import normalize_mapping_keys
 from app.engine.ranker import rank_matches
 from app.engine.scorer import score_match
 
@@ -17,13 +18,14 @@ def health_check():
 
 @app.post("/match/employee")
 def match_employee(payload: dict):
-    preferences = payload.get("preferences") or {}
+    preferences = normalize_mapping_keys(payload.get("preferences") or {})
     jobs = payload.get("jobs") or []
 
     matches = []
     for job in jobs:
         if not isinstance(job, dict):
             continue
+        job = normalize_mapping_keys(job)
         score, breakdown = score_match(preferences, job, is_employee_matching=True)
         matches.append({
             "jobId": job.get("id"),
@@ -37,16 +39,17 @@ def match_employee(payload: dict):
 
 @app.post("/match/employer")
 def match_employer(payload: dict):
-    desired_profile = payload.get("desiredProfile") or {}
+    desired_profile = normalize_mapping_keys(payload.get("desired_profile") or {})
     candidates = payload.get("candidates") or []
 
     matches = []
     for candidate in candidates:
         if not isinstance(candidate, dict):
             continue
+        candidate = normalize_mapping_keys(candidate)
         score, breakdown = score_match(desired_profile, candidate, is_employee_matching=False)
         matches.append({
-            "candidateId": candidate.get("id"),
+            "candidateId": candidate.get("user_id") or candidate.get("id"),
             "name": candidate.get("name"),
             "score": score,
             "breakdown": breakdown,
