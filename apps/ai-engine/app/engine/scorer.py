@@ -16,14 +16,27 @@ def score_location(pref, actual):
     return 0.0
 
 def score_work_type(pref, actual):
-    """exact match = 20, else 0"""
+    """exact match = 10, else 0"""
     p = normalize_string(pref)
     if not p:
         return 0.0
     a_list = normalize_list(actual) if isinstance(actual, list) else [normalize_string(actual)]
     if p in a_list:
-        return 20.0
+        return 10.0
     return 0.0
+
+def score_work_mode(pref, actual):
+    """exact match = 10, else 0; missing on either side never matches"""
+    p = normalize_string(pref)
+    if not p:
+        return 0.0
+    if isinstance(actual, list):
+        a_list = [v for v in normalize_list(actual) if v]
+        return 10.0 if p in a_list else 0.0
+    a = normalize_string(actual)
+    if not a:
+        return 0.0
+    return 10.0 if p == a else 0.0
 
 def score_salary(pref_min, pref_max, actual_min, actual_max):
     """ranges overlap = 20, partial overlap = 10, else 0"""
@@ -102,8 +115,12 @@ def score_match(preferences, item, is_employee_matching=True):
     """Calculate the match score and return total score + breakdown."""
     breakdown = {}
     
-    breakdown['location'] = score_location(preferences.get('location'), item.get('location'))
+    breakdown['location'] = score_location(
+        preferences.get('city') if normalize_string(preferences.get('city')) else preferences.get('location'),
+        item.get('city') if normalize_string(item.get('city')) else item.get('location'),
+    )
     breakdown['work_type'] = score_work_type(preferences.get('work_type'), item.get('work_type'))
+    breakdown['work_mode'] = score_work_mode(preferences.get('work_mode'), item.get('work_mode'))
     
     if is_employee_matching:
         breakdown['salary'] = score_salary(
@@ -123,7 +140,7 @@ def score_match(preferences, item, is_employee_matching=True):
     
     if is_employee_matching:
         other_fields = [
-            item.get('location'), item.get('work_type'), item.get('institution_type'),
+            item.get('city'), item.get('location'), item.get('work_type'), item.get('work_mode'), item.get('institution_type'),
             *(item.get('languages') or []), item.get('culture'), *(item.get('health_priorities') or [])
         ]
         breakdown['free_text_bonus'] = score_free_text_bonus(
@@ -134,7 +151,8 @@ def score_match(preferences, item, is_employee_matching=True):
     else:
         other_fields = [
             item.get('location'), 
-            *(item.get('work_type', []) if isinstance(item.get('work_type'), list) else [item.get('work_type')]), 
+            *(item.get('work_type', []) if isinstance(item.get('work_type'), list) else [item.get('work_type')]),
+            *(item.get('work_mode', []) if isinstance(item.get('work_mode'), list) else [item.get('work_mode')]),
             *(item.get('institution_type', []) if isinstance(item.get('institution_type'), list) else [item.get('institution_type')]),
             *(item.get('languages') or []), item.get('culture'), *(item.get('health_priorities') or [])
         ]

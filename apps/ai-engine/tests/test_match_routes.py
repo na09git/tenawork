@@ -12,6 +12,7 @@ def test_employer_match_endpoint_returns_matches():
             "desired_profile": {
                 "location": "Addis Ababa",
                 "workType": "Full-time",
+                "workMode": "On-site",
                 "salaryOfferMin": 15000,
                 "salaryOfferMax": 45000,
                 "institutionType": "Public Hospital",
@@ -26,6 +27,7 @@ def test_employer_match_endpoint_returns_matches():
                     "name": "Alem",
                     "location": "Addis Ababa",
                     "workType": "Full-time",
+                    "workMode": "On-site",
                     "salaryExpectationMin": 15000,
                     "salaryExpectationMax": 40000,
                     "institutionType": "Public Hospital",
@@ -53,6 +55,7 @@ def test_employee_match_endpoint_returns_matches():
             "preferences": {
                 "location": "Addis Ababa",
                 "workType": "Full-time",
+                "workMode": "On-site",
                 "salaryMin": 15000,
                 "salaryMax": 45000,
                 "institutionType": "Public Hospital",
@@ -66,6 +69,7 @@ def test_employee_match_endpoint_returns_matches():
                     "title": "Nurse",
                     "location": "Addis Ababa",
                     "workType": "Full-time",
+                    "workMode": "On-site",
                     "salaryMin": 15000,
                     "salaryMax": 45000,
                     "institutionType": "Public Hospital",
