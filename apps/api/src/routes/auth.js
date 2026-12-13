@@ -1,14 +1,19 @@
 const express = require("express");
 const { body } = require("express-validator");
 const validate = require("../middleware/validate");
-const { register, login, refresh } = require("../controllers/authController");
+const {
+  register,
+  login,
+  refresh,
+  logout,
+} = require("../controllers/authController");
 const { authLimiter } = require("../middleware/rateLimit.middleware");
 
 const router = express.Router();
-router.use(authLimiter);
 
 router.post(
   "/register",
+  authLimiter,
   validate([
     body("full_name").notEmpty().withMessage("Full name is required"),
     body("email").isEmail().withMessage("Valid email is required"),
@@ -24,6 +29,7 @@ router.post(
 
 router.post(
   "/login",
+  authLimiter,
   validate([
     body("email").isEmail().withMessage("Valid email is required"),
     body("password").notEmpty().withMessage("Password is required"),
@@ -38,5 +44,7 @@ router.post(
   ]),
   refresh,
 );
+
+router.post("/logout", logout);
 
 module.exports = router;

@@ -3,6 +3,7 @@ const { query } = require("../config/db");
 const UPDATABLE_FIELDS = {
   title: "title",
   location: "location",
+  city: "city",
   workType: "work_type",
   salaryMin: "salary_min",
   salaryMax: "salary_max",
@@ -34,8 +35,23 @@ const findActiveById = async (jobId) => {
   return result.rows[0] || null;
 };
 
+const getAvailableCities = async () => {
+  const result = await query(
+    `SELECT DISTINCT TRIM(city) AS city
+     FROM jobs
+     WHERE is_active = true AND city IS NOT NULL AND TRIM(city) <> ''
+     ORDER BY city ASC`,
+  );
+  return result.rows.map((row) => row.city);
+};
+
 const findAllActive = async ({
+  city,
   location,
+  lng,
+  lat,
+  radiusKm,
+  includeRemote,
   workType,
   institutionType,
   keyword,
@@ -53,9 +69,71 @@ const findAllActive = async ({
     whereClauses.push(`title ILIKE $${params.length}`);
   }
 
-  if (location) {
+  // Location filtering: Pure-SQL Haversine radius search OR exact city match (+ optional remote jobs)
+  const locationConditions = [];
+
+  if (
+    lng !== undefined &&
+    lat !== undefined &&
+    radiusKm !== undefined &&
+    radiusKm !== ""
+  ) {
+    const centerLng = Number(lng);
+    const centerLat = Number(lat);
+    const radius = Number(radiusKm);
+
+    // Fast degree bounding box so Postgres can use idx_jobs_lat_lng before exact Haversine math
+    const latDelta = radius / 111.32;
+    const lngDelta = radius / (111.32 * Math.cos((centerLat * Math.PI) / 180));
+
+    params.push(
+      centerLat - latDelta,
+      centerLat + latDelta,
+      centerLng - lngDelta,
+      centerLng + lngDelta,
+      centerLat,
+      centerLng,
+      radius,
+    );
+
+    const pMinLat = params.length - 6;
+    const pMaxLat = params.length - 5;
+    const pMinLng = params.length - 4;
+    const pMaxLng = params.length - 3;
+    const pLat = params.length - 2;
+    const pLng = params.length - 1;
+    const pRadius = params.length;
+
+    locationConditions.push(
+      `(
+        lat IS NOT NULL AND lng IS NOT NULL
+        AND lat BETWEEN $${pMinLat} AND $${pMaxLat}
+        AND lng BETWEEN $${pMinLng} AND $${pMaxLng}
+        AND (
+          6371 * ACOS(
+            LEAST(1.0, GREATEST(-1.0,
+              COS(RADIANS($${pLat})) * COS(RADIANS(lat)) *
+              COS(RADIANS(lng) - RADIANS($${pLng})) +
+              SIN(RADIANS($${pLat})) * SIN(RADIANS(lat))
+            ))
+          )
+        ) <= $${pRadius}
+      )`,
+    );
+  } else if (city) {
+    params.push(city.trim().toLowerCase());
+    locationConditions.push(`LOWER(TRIM(city)) = $${params.length}`);
+  } else if (location) {
     params.push(location);
-    whereClauses.push(`location ILIKE $${params.length}`);
+    locationConditions.push(`location ILIKE $${params.length}`);
+  }
+
+  if (locationConditions.length > 0) {
+    if (includeRemote === "true" || includeRemote === true) {
+      whereClauses.push(`(${locationConditions[0]} OR work_type = 'REMOTE')`);
+    } else {
+      whereClauses.push(locationConditions[0]);
+    }
   }
 
   if (workType) {
@@ -158,6 +236,8 @@ const create = async (employerId, jobData) => {
   const {
     title,
     location,
+    city,
+    coordinates, // [lng, lat]
     workType,
     salaryMin,
     salaryMax,
@@ -168,16 +248,28 @@ const create = async (employerId, jobData) => {
     description,
   } = jobData;
 
+  const lng =
+    Array.isArray(coordinates) && coordinates.length === 2
+      ? Number(coordinates[0])
+      : null;
+  const lat =
+    Array.isArray(coordinates) && coordinates.length === 2
+      ? Number(coordinates[1])
+      : null;
+
   const result = await query(
     `INSERT INTO jobs
-       (employer_id, title, location, work_type, salary_min, salary_max,
+       (employer_id, title, location, city, lng, lat, work_type, salary_min, salary_max,
         institution_type, languages, culture, health_priorities, description)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING *`,
     [
       employerId,
       title,
       location,
+      city,
+      lng,
+      lat,
       workType,
       salaryMin,
       salaryMax,
@@ -200,6 +292,11 @@ const updateById = async (jobId, updates) => {
       params.push(value);
       setClauses.push(`${UPDATABLE_FIELDS[key]} = $${params.length}`);
     }
+  }
+
+  if (Array.isArray(updates.coordinates) && updates.coordinates.length === 2) {
+    params.push(Number(updates.coordinates[0]), Number(updates.coordinates[1]));
+    setClauses.push(`lng = $${params.length - 1}, lat = $${params.length}`);
   }
 
   if (setClauses.length === 0) {
@@ -239,6 +336,7 @@ const findLatestActiveByEmployer = async (employerId) => {
 module.exports = {
   findById,
   findActiveById,
+  getAvailableCities,
   findAllActive,
   findActiveByEmployer,
   create,

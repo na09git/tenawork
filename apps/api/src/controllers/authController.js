@@ -50,8 +50,12 @@ const refresh = catchAsync(async (req, res, next) => {
     return next(new ApiError("Refresh token required", 401));
   }
 
-  const decoded = verifyToken(refreshToken, process.env.JWT_SECRET);
-  const { accessToken } = generateTokens(
+  const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
+  if (!decoded) {
+    return next(new ApiError("Invalid or expired refresh token", 401));
+  }
+
+  const { accessToken, refreshToken: newRefreshToken } = generateTokens(
     {
       id: decoded.id,
       email: decoded.email,
@@ -62,8 +66,24 @@ const refresh = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: { accessToken },
+    data: {
+      accessToken,
+      refreshToken: newRefreshToken,
+    },
   });
 });
 
-module.exports = { register, login, refresh };
+const logout = catchAsync(async (req, res) => {
+  res.clearCookie("jwt", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+
+  res.json({
+    success: true,
+    message: "Logged out successfully",
+  });
+});
+
+module.exports = { register, login, refresh, logout };

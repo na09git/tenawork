@@ -1,17 +1,23 @@
+const jwt = require("jsonwebtoken");
 const ApiError = require("../utils/apiError");
 const { verifyToken } = require("../utils/generateTokens");
 const extractToken = require("../utils/extractToken");
 
 const requireAuth = (req, res, next) => {
   const token = extractToken(req);
-  console.log("variable", process.env.JWT_REFRESH_SECRET);
   if (!token) {
     return next(new ApiError("Unauthorized: No token provided", 401));
   }
 
-  const payload = verifyToken(token, process.env.JWT_SECRET);
-  if (!payload) {
-    return next(new ApiError("Invalid or expired token", 401));
+  let payload;
+  try {
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (err) {
+    const message =
+      err.name === "TokenExpiredError"
+        ? "Access token expired"
+        : "Invalid or expired token";
+    return next(new ApiError(message, 401));
   }
 
   req.user = {

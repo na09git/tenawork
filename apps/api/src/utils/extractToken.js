@@ -1,14 +1,13 @@
 const extractToken = (req) => {
-  console.log(
-    "Extracting token from request:",
-    req.headers.authorization,
-    req.cookies,
-  );
   const header = req.headers.authorization;
   if (header?.startsWith("Bearer ")) {
-    return header.split(" ")[1];
+    const token = header.split(" ")[1]?.trim();
+    if (token) return token;
   }
-  if (req.cookies && req.cookies.token) {
+  if (req.cookies?.jwt) {
+    return req.cookies.jwt;
+  }
+  if (req.cookies?.token) {
     return req.cookies.token;
   }
   return null;
