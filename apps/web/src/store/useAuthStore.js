@@ -1,52 +1,65 @@
 import { create } from "zustand";
-import { persist, createJSONStorage } from "zustand/middleware";
 
-export const useAuthStore = create(
-  persist(
-    (set, get) => ({
-      // State
-      user: null, // Expected shape: { id, name, email, role: 'pro' | 'employer' | 'admin', specialty?, avatar? }
-      token: null,
-      isLoading: true, // Prevents RoleGuard from redirecting before localStorage hydrates
+function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem("tenawork.user") || "null");
+  } catch {
+    return null;
+  }
+}
 
-      // Actions
-      setAuth: (user, token) =>
-        set({
-          user,
-          token,
-          isLoading: false,
-        }),
+export const useAuthStore = create((set, get) => ({
+  // Hydrates synchronously on page refresh (never null on first render if logged in)
+  user: getStoredUser(),
+  token: localStorage.getItem("tenawork.accessToken") || null,
+  refreshToken: localStorage.getItem("tenawork.refreshToken") || null,
+  isLoading: false,
 
-      updateUser: (partialUser) =>
-        set((state) => ({
-          user: state.user ? { ...state.user, ...partialUser } : null,
-        })),
+  // Actions
+  setAuth: (user, token, refreshToken) => {
+    if (token) localStorage.setItem("tenawork.accessToken", token);
+    if (refreshToken)
+      localStorage.setItem("tenawork.refreshToken", refreshToken);
+    if (user) localStorage.setItem("tenawork.user", JSON.stringify(user));
 
-      logout: () =>
-        set({
-          user: null,
-          token: null,
-          isLoading: false,
-        }),
+    set({
+      user: user ?? get().user,
+      token: token ?? get().token,
+      refreshToken: refreshToken ?? get().refreshToken,
+      isLoading: false,
+    });
+  },
 
-      setLoading: (isLoading) => set({ isLoading }),
-
-      // Helper getters
-      isAuthenticated: () => Boolean(get().token && get().user),
-      hasRole: (role) => get().user?.role === role,
+  updateUser: (partialUser) =>
+    set((state) => {
+      const updated = state.user ? { ...state.user, ...partialUser } : null;
+      if (updated) {
+        localStorage.setItem("tenawork.user", JSON.stringify(updated));
+      }
+      return { user: updated };
     }),
-    {
-      name: "tenawork-auth", // Key stored in localStorage
-      storage: createJSONStorage(() => localStorage),
-      // Only persist user and token (do not persist transient loading states)
-      partialize: (state) => ({
-        user: state.user,
-        token: state.token,
-      }),
-      // Automatically mark hydration complete once localStorage is read
-      onRehydrateStorage: () => (state) => {
-        state?.setLoading(false);
-      },
-    },
-  ),
-);
+
+  logout: () => {
+    localStorage.removeItem("tenawork.accessToken");
+    localStorage.removeItem("tenawork.refreshToken");
+    localStorage.removeItem("tenawork.user");
+    localStorage.removeItem("tenawork-auth"); // Clean up old persist key if present
+    set({
+      user: null,
+      token: null,
+      refreshToken: null,
+      isLoading: false,
+    });
+  },
+
+  setLoading: (isLoading) => set({ isLoading }),
+
+  // Helper getters
+  isAuthenticated: () => {
+    const token = get().token || localStorage.getItem("tenawork.accessToken");
+    const user = get().user || getStoredUser();
+    return Boolean(token && user);
+  },
+
+  hasRole: (role) => get().user?.role === role,
+}));

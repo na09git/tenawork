@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import getJobMatches from "@/services/matchingService.js";
+import { getEmployeeMatches } from "@/services/matchingService.js";
+import { getErrorMessage } from "@/services/apiClient.js";
 
-export default function useJobMatches() {
+export default function useJobMatches(filters = {}) {
   const [state, setState] = useState({
     matches: [],
     loading: true,
@@ -12,7 +13,8 @@ export default function useJobMatches() {
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: null }));
-    getJobMatches({ signal: controller.signal })
+
+    getEmployeeMatches(filters, { signal: controller.signal })
       .then((data) => {
         if (!controller.signal.aborted) {
           const matches = Array.isArray(data)
@@ -28,12 +30,13 @@ export default function useJobMatches() {
           setState({
             matches: [],
             loading: false,
-            error: err?.message || "Could not load your job matches.",
+            error: getErrorMessage(err) || "Could not load your job matches.",
           });
         }
       });
+
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, JSON.stringify(filters)]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { ...state, retry };

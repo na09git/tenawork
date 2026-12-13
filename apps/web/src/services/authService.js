@@ -1,82 +1,56 @@
 import api, { responseData } from "./apiClient.js";
+import { useAuthStore } from "../store/useAuthStore.js";
 
 function saveSession(payload) {
-  console.log("[AuthService] Raw payload received in saveSession:", payload);
   const data = payload?.data || payload;
-  console.log("[AuthService] Extracted data:", data);
 
   if (data?.accessToken) {
-    console.log(
-      "[AuthService] Saving accessToken to localStorage:",
-      data.accessToken,
-    );
     localStorage.setItem("tenawork.accessToken", data.accessToken);
-    console.log("[AuthService] Saved accessToken to localStorage");
-  } else {
-    console.warn("[AuthService] No accessToken found in response!");
+  }
+
+  if (data?.refreshToken) {
+    localStorage.setItem("tenawork.refreshToken", data.refreshToken);
   }
 
   if (data?.user) {
     localStorage.setItem("tenawork.user", JSON.stringify(data.user));
-    console.log("[AuthService] Saved user to localStorage:", data.user);
-  } else {
-    console.warn("[AuthService] No user object found in response!");
+  }
+
+  // Keep Zustand store immediately in sync
+  if (data?.user && data?.accessToken) {
+    useAuthStore
+      .getState()
+      .setAuth(data.user, data.accessToken, data.refreshToken);
   }
 
   return data;
 }
 
 export async function loginUser(credentials) {
-  console.log("[AuthService] Attempting login with:", {
-    email: credentials?.email,
-  });
-  try {
-    const res = await api.post("/auth/login", credentials);
-    console.log("[AuthService] /auth/login raw response:", res);
-    return saveSession(responseData(res));
-  } catch (error) {
-    console.error(
-      "[AuthService] Login failed:",
-      error.response?.data || error.message,
-    );
-    throw error;
-  }
+  const res = await api.post("/auth/login", credentials);
+  return saveSession(responseData(res));
 }
 
 export async function registerUser(userData) {
-  console.log("[AuthService] Attempting registration with:", {
-    ...userData,
-    password: userData?.password ? "***" : undefined,
-  });
-  try {
-    const res = await api.post("/auth/register", userData);
-    console.log("[AuthService] /auth/register raw response:", res);
-    return saveSession(responseData(res));
-  } catch (error) {
-    console.error(
-      "[AuthService] Registration failed:",
-      error.response?.data || error.message,
-    );
-    throw error;
-  }
+  const res = await api.post("/auth/register", userData);
+  return saveSession(responseData(res));
 }
 
 export function getSession() {
   try {
-    const user = JSON.parse(localStorage.getItem("tenawork.user") || "null");
-    console.log("[AuthService] Current session user:", user);
-    return user;
-  } catch (error) {
-    console.error(
-      "[AuthService] Failed to parse session from localStorage:",
-      error,
-    );
+    return JSON.parse(localStorage.getItem("tenawork.user") || "null");
+  } catch {
     return null;
   }
 }
 
-export function signOut() {
-  console.log("[AuthService] Signing out and clearing session...");
-  localStorage.removeItem("tenawork.accessToken");
-  localStorage.removeItem("tenawork.user");
+export async function signOut() {
+  try {
+    const refreshToken = localStorage.getItem("tenawork.refreshToken");
+    await api.post("/auth/logout", { refreshToken });
+  } catch {
+    // Ignore error if token already expired
+  } finally {
+    useAuthStore.getState().logout();
+  }
 }

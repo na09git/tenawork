@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import ProfileStrengthBar from "@/features/professional/components/ProfileStrengthBar.jsx";
 import useDebounce from "@/hooks/useDebounce";
+import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
 
 export default function Topbar({ onMenuOpen }) {
@@ -10,7 +11,6 @@ export default function Topbar({ onMenuOpen }) {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
   const isEmployee = user?.role === "EMPLOYEE";
 
   const [query, setQuery] = useState(() =>
@@ -57,9 +57,9 @@ export default function Topbar({ onMenuOpen }) {
     .join("")
     .toUpperCase();
 
-  function handleLogout() {
+  async function handleLogout() {
     setAccountOpen(false);
-    logout();
+    await signOut();
     navigate("/login", { replace: true });
   }
 

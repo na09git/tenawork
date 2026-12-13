@@ -1,24 +1,34 @@
-// src/services/matchingService.js
 import api, { responseData } from "./apiClient.js";
 
-export async function getEmployeeMatches({ signal, ...filters } = {}) {
-  const res = await api.post("/matches/employee", filters, { signal });
-  return responseData(res);
+const MATCHES_ENDPOINT = "/matches";
+
+// 1. Employee: Get matched jobs for the logged-in employee
+export async function getEmployeeMatches(filters = {}, config = {}) {
+  return responseData(
+    await api.post(`${MATCHES_ENDPOINT}/employee`, filters, config),
+  );
 }
 
-export async function getEmployerMatches({ signal, ...filters } = {}) {
-  const res = await api.post("/matches/employer", filters, { signal });
-  return responseData(res);
+// 2. Employer: Get matched candidates/employees for the logged-in employer
+export async function getEmployerMatches(payload = {}) {
+  return responseData(await api.post(`${MATCHES_ENDPOINT}/employer`, payload));
 }
 
+// 3. Employee: Dismiss a job match
 export async function dismissMatch(jobId) {
-  const res = await api.post("/matches/dismiss", { jobId });
-  return responseData(res);
+  return responseData(await api.post(`${MATCHES_ENDPOINT}/dismiss`, { jobId }));
 }
 
+// 4. Employee: Restore a previously dismissed job match
 export async function restoreMatch(jobId) {
-  const res = await api.post("/matches/restore", { jobId });
-  return responseData(res);
+  return responseData(await api.post(`${MATCHES_ENDPOINT}/restore`, { jobId }));
 }
 
-export default getEmployeeMatches;
+const matchService = {
+  getEmployeeMatches,
+  getEmployerMatches,
+  dismissMatch,
+  restoreMatch,
+};
+
+export default matchService;

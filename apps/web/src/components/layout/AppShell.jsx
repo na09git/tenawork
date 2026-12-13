@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import ProSidebar from "./ProSidebar";
 import Topbar from "./Topbar";
@@ -5,16 +6,37 @@ import { useAuthStore } from "@/store/useAuthStore";
 
 export default function AppShell() {
   const { user } = useAuthStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Only employees receive the professional workspace sidebar.
+  const isEmployee = user?.role === "EMPLOYEE";
 
   return (
     <div className="flex min-h-screen bg-[#F5F8FC] text-[#142D4E]">
-      {/* Only employees receive the professional workspace sidebar. */}
-      {user?.role === "EMPLOYEE" && <ProSidebar />}
-      {/* <ProSidebar /> */}
+      {isEmployee && (
+        <>
+          {/* Desktop sidebar: change w-64 to set its width */}
+          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 overflow-y-auto border-r border-gray-100 bg-white lg:block">
+            <ProSidebar />
+          </aside>
 
-      <div className="flex flex-1 flex-col">
-        <Topbar />
-        <main className="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {/* Mobile sidebar */}
+          {menuOpen && (
+            <div className="fixed inset-0 z-50 lg:hidden">
+              <div
+                className="absolute inset-0 bg-black/40"
+                onClick={() => setMenuOpen(false)}
+              />
+              <aside className="relative h-full w-64 overflow-y-auto bg-white">
+                <ProSidebar onNavigate={() => setMenuOpen(false)} />
+              </aside>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar onMenuOpen={() => setMenuOpen(true)} />
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

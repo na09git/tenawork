@@ -38,8 +38,7 @@ export default function ProSidebar({ onNavigate }) {
           TenaWork
         </span>
       </Link>
-
-      <div className="mt-[22px] rounded-lg bg-[#F5F8FC] p-2.5">
+      <div className="mt-[22px] pt-[17px]">
         <p className="text-xs font-bold text-[#152C4E]">
           Professional workspace
         </p>

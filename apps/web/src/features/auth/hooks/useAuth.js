@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginUser, registerUser } from "@/services/authService";
-import { useAuthStore } from "@/store/useAuthStore";
 
 const ROLE_REDIRECTS = {
   EMPLOYEE: "/pro/dashboard",
@@ -12,17 +11,13 @@ const ROLE_REDIRECTS = {
 export function useAuth() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const setAuth = useAuthStore((state) => state.setAuth);
   const navigate = useNavigate();
 
   const login = async (email, password) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await loginUser({ email, password });
-      const { user, accessToken } = data;
-
-      setAuth(user, accessToken);
+      const { user } = await loginUser({ email, password });
 
       const destination = ROLE_REDIRECTS[user?.role] || "/";
       navigate(destination, { replace: true });
@@ -34,20 +29,14 @@ export function useAuth() {
   };
 
   const register = async (userData) => {
-    console.log("[useAuth] register() called with:", userData);
     setIsLoading(true);
     setError(null);
     try {
-      const data = await registerUser(userData);
-      console.log("[useAuth] registerUser() succeeded:", data);
-      const { user, accessToken } = data;
-
-      setAuth(user, accessToken);
+      const { user } = await registerUser(userData);
 
       const destination = ROLE_REDIRECTS[user?.role] || "/";
       navigate(destination, { replace: true });
     } catch (err) {
-      console.error("[useAuth] registerUser() error:", err);
       const resData = err.response?.data;
       const detailedMessage =
         resData?.message ||
