@@ -1,7 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
 import {
   Bookmark,
-  CircleHelp,
   FileText,
   Home,
   MessageSquare,
@@ -53,13 +52,6 @@ export default function ProSidebar({ onNavigate }) {
           </NavLink>
         ))}
       </nav>
-
-      <div className="mt-[22px] border-t border-[#DCE6F1] pt-[17px]">
-        <NavLink to="/help" onClick={onNavigate} className={linkClass}>
-          <CircleHelp className="h-[17px] w-[17px]" />
-          Help center
-        </NavLink>
-      </div>
     </div>
   );
 }

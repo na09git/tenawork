@@ -81,9 +81,6 @@ export default function LoginForm() {
             >
               Password
             </label>
-            <Link to="/forgot-password" className={`text-xs ${LINK}`}>
-              Forgot password?
-            </Link>
           </div>
           <div className="relative">
             <Lock className={ICON} />

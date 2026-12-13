@@ -228,23 +228,13 @@ export default function RegisterForm() {
           />
           <span>
             I agree to the{" "}
-            <Link
-              to="/terms"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={LINK}
-            >
+            <span className="font-semibold text-[#0F766E]">
               Terms of Service
-            </Link>{" "}
+            </span>{" "}
             and{" "}
-            <Link
-              to="/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={LINK}
-            >
+            <span className="font-semibold text-[#0F766E]">
               Privacy Policy
-            </Link>
+            </span>
             .
           </span>
         </label>

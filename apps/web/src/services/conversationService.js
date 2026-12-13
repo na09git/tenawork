@@ -23,7 +23,8 @@ export async function getMessages(conversationId, params = {}) {
 
 // 4. Authenticated User: Send a message in a conversation thread
 export async function sendMessage(conversationId, content) {
-  const payload = typeof content === "string" ? { content } : content;
+  const payload =
+    typeof content === "string" ? { message: content } : content;
   return responseData(
     await api.post(
       `${CONVERSATIONS_ENDPOINT}/${conversationId}/messages`,

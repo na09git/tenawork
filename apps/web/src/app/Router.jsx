@@ -6,7 +6,8 @@ import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
 import LandingPage from "@/features/landing/LandingPage.jsx";
 import LoginForm from "@/features/auth/components/LoginForm.jsx";
 import RegisterForm from "@/features/auth/components/RegisterForm.jsx";
-import ProDashboardPage from "@/features/professional/pages/ProDashboard.jsx";
+import ProDashboardPage from "@/features/professional/pages/ProDashboardPage.jsx";
+import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
 
 // Placeholder for sidebar pages that aren't built yet
 const comingSoon = (title) => (
@@ -39,7 +40,7 @@ export const router = createBrowserRouter([
           { path: "saved", element: comingSoon("Saved Jobs") },
           { path: "applications", element: comingSoon("Applications") },
           { path: "messages", element: comingSoon("Messages") },
-          { path: "preferences", element: comingSoon("AI Match Tuning") },
+          { path: "preferences", element: <PreferenceWizardPage /> },
         ],
       },
     ],

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
 import ProfileStrengthBar from "@/features/professional/components/ProfileStrengthBar.jsx";
+import useEmployeeProfile from "@/features/professional/hooks/useEmployeeProfile";
 import useDebounce from "@/hooks/useDebounce";
 import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -12,6 +13,7 @@ export default function Topbar({ onMenuOpen }) {
   const [params] = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const isEmployee = user?.role === "EMPLOYEE";
+  const { profile } = useEmployeeProfile();
 
   const [query, setQuery] = useState(() =>
     pathname === "/pro/jobs" ? (params.get("keyword") ?? "") : "",
@@ -49,7 +51,7 @@ export default function Topbar({ onMenuOpen }) {
     };
   }, [accountOpen]);
 
-  const name = user?.name || user?.email || "Guest";
+  const name = user?.full_name || user?.email || "Guest";
   const initials = name
     .split(" ")
     .map((part) => part[0])
@@ -96,7 +98,9 @@ export default function Topbar({ onMenuOpen }) {
 
       <div className="ml-auto flex items-center gap-1 sm:gap-3">
         {isEmployee && (
-          <ProfileStrengthBar value={user?.profileCompletion ?? 94} />
+          <ProfileStrengthBar
+            value={profile?.profileCompletion ?? user?.profileCompletion ?? null}
+          />
         )}
 
         <button
@@ -128,7 +132,10 @@ export default function Topbar({ onMenuOpen }) {
                   {name}
                 </p>
                 <p className="truncate text-xs text-slate-500">
-                  {user?.specialty ?? "Specialty not set"}
+                  {profile?.clinical_specialty ||
+                    user?.clinical_specialty ||
+                    user?.specialty ||
+                    "Specialty not set"}
                 </p>
               </div>
               <button

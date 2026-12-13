@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { useProfileStore } from "./useProfileStore.js";
+import { useWizardStore } from "./useWizardStore.js";
 
 function getStoredUser() {
   try {
@@ -17,6 +19,11 @@ export const useAuthStore = create((set, get) => ({
 
   // Actions
   setAuth: (user, token, refreshToken) => {
+    const previousUserId = get().user?.id;
+    if (previousUserId && user?.id && previousUserId !== user.id) {
+      useWizardStore.getState().reset();
+      useProfileStore.getState().reset();
+    }
     if (token) localStorage.setItem("tenawork.accessToken", token);
     if (refreshToken)
       localStorage.setItem("tenawork.refreshToken", refreshToken);
@@ -44,6 +51,8 @@ export const useAuthStore = create((set, get) => ({
     localStorage.removeItem("tenawork.refreshToken");
     localStorage.removeItem("tenawork.user");
     localStorage.removeItem("tenawork-auth"); // Clean up old persist key if present
+    useWizardStore.getState().reset();
+    useProfileStore.getState().reset();
     set({
       user: null,
       token: null,

@@ -133,12 +133,12 @@ export function responseData(response) {
 }
 
 export function getErrorMessage(error) {
-  return (
-    error.response?.data?.message ||
-    error.response?.data?.error ||
-    error.message ||
-    "Request failed"
-  );
+  const resData = error.response?.data;
+  const rawError = resData?.message || resData?.error;
+  if (Array.isArray(rawError)) {
+    return rawError.join(" ");
+  }
+  return rawError || error.message || "Request failed";
 }
 
 export default api;
