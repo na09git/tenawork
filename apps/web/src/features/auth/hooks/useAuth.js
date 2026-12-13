@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { loginUser, registerUser } from "@/services/authService";
+import { getSafeInternalPath } from "@/utils/safeRedirect";
 
 const ROLE_REDIRECTS = {
   EMPLOYEE: "/pro/dashboard",
@@ -8,18 +9,40 @@ const ROLE_REDIRECTS = {
   ADMIN: "/admin/overview",
 };
 
+export function resolvePostAuthDestination(user, rawNext) {
+  const roleDefault = ROLE_REDIRECTS[user?.role] || "/";
+  const safePath = getSafeInternalPath(rawNext, roleDefault);
+
+  // If a non-employee logs in with a return path to a /pro page, send them to their normal default
+  if (
+    user?.role !== "EMPLOYEE" &&
+    (safePath === "/pro" || safePath.startsWith("/pro/"))
+  ) {
+    return roleDefault;
+  }
+
+  return safePath;
+}
+
 export function useAuth() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const rawNext =
+    searchParams.get("next") ||
+    (location.state?.from
+      ? `${location.state.from.pathname || ""}${location.state.from.search || ""}`
+      : "");
 
   const login = async (email, password) => {
     setIsLoading(true);
     setError(null);
     try {
       const { user } = await loginUser({ email, password });
-
-      const destination = ROLE_REDIRECTS[user?.role] || "/";
+      const destination = resolvePostAuthDestination(user, rawNext);
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || "Invalid email or password.");
@@ -33,8 +56,7 @@ export function useAuth() {
     setError(null);
     try {
       const { user } = await registerUser(userData);
-
-      const destination = ROLE_REDIRECTS[user?.role] || "/";
+      const destination = resolvePostAuthDestination(user, rawNext);
       navigate(destination, { replace: true });
     } catch (err) {
       const resData = err.response?.data;

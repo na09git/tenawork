@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Sparkle } from "lucide-react";
+import { Sparkle, Trash2 } from "lucide-react";
 import EmptyState from "@/components/shared/EmptyState";
 import ErrorBanner from "@/components/shared/ErrorBanner";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton";
@@ -7,9 +7,14 @@ import { useAuthStore } from "@/store/useAuthStore";
 import JobMatchCard from "../components/JobMatchCard";
 import MatchBadge from "../components/MatchBadge";
 import MatchRationaleBox from "../components/MatchRationaleBox";
+import {
+  APPLICATION_STATUS_STYLES,
+  formatShortDate,
+} from "../constants/applicationStatus";
 import useApplications from "../hooks/useApplication";
 import useEmployeeProfile from "../hooks/useEmployeeProfile";
 import useJobMatches from "../hooks/useJobMatches";
+import useSavedJobs from "../hooks/useSavedJobs";
 
 const SECTION_REQUIREMENTS = [
   {
@@ -75,18 +80,20 @@ export function getCompletionSummary(profile) {
   return { percent, completedCount, incompleteLabels, message };
 }
 
-const STATUS_STYLES = {
-  Applied: "bg-[#E8F0F7] text-[#142D4E]",
-  "Under Review": "bg-[#E8F0F7] text-[#142D4E]",
-  Shortlisted: "bg-[#DDF5F0] text-[#0F6E64]",
-  Accepted: "bg-[#DDF5F0] text-[#0F6E64]",
-  Rejected: "bg-red-50 text-red-700",
-};
-
-function formatShortDate(dateValue) {
+function formatSavedDate(dateValue) {
   if (!dateValue) return "";
   const date = new Date(dateValue);
   if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startTarget = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
+  const diffDays = Math.round((startToday - startTarget) / 86400000);
+  if (diffDays === 0) return "Saved today";
+  if (diffDays === 1) return "Saved yesterday";
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
@@ -110,11 +117,13 @@ export default function ProDashboardPage() {
   } = useJobMatches();
 
   const apps = useApplications();
+  const savedJobsHook = useSavedJobs();
 
   const topMatches = [...matches]
     .sort((a, b) => (Number(b?.score) || 0) - (Number(a?.score) || 0))
     .slice(0, 3);
 
+  const latestSavedJobs = savedJobsHook.savedJobs.slice(0, 2);
   const latestApplications = apps.applications.slice(0, 3);
 
   const isProfileIncomplete =
@@ -217,15 +226,117 @@ export default function ProDashboardPage() {
 
     return (
       <div className="grid gap-4 lg:grid-cols-3">
-        {topMatches.map((job) => (
-          <JobMatchCard
-            key={job.id ?? job.job_id}
-            job={job}
-            badge={<MatchBadge score={job.score} />}
-            rationale={<MatchRationaleBox breakdown={job.breakdown} />}
-          />
-        ))}
+        {topMatches.map((job) => {
+          const jobId = job.id ?? job.job_id;
+          return (
+            <JobMatchCard
+              key={jobId}
+              job={job}
+              linkState={{ from: "/pro/dashboard" }}
+              isSaved={savedJobsHook.isSaved(jobId)}
+              onToggleSave={savedJobsHook.toggleSave}
+              bookmarkDisabled={
+                !savedJobsHook.canToggle ||
+                Boolean(savedJobsHook.pendingIds[String(jobId)])
+              }
+              badge={<MatchBadge score={job.score} />}
+              rationale={<MatchRationaleBox breakdown={job.breakdown} />}
+            />
+          );
+        })}
       </div>
+    );
+  }
+
+  function renderSavedJobs() {
+    if (savedJobsHook.loading) {
+      return <LoadingSkeleton count={2} />;
+    }
+    if (savedJobsHook.error) {
+      return (
+        <ErrorBanner
+          message={savedJobsHook.error}
+          onRetry={savedJobsHook.retry}
+        />
+      );
+    }
+    if (latestSavedJobs.length === 0) {
+      return (
+        <EmptyState
+          title="No saved jobs yet"
+          message="Bookmark roles you want to revisit."
+          action={
+            <Link
+              to="/jobs"
+              className="inline-flex items-center rounded-lg bg-[#142D4E] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0F766E]"
+            >
+              Find jobs
+            </Link>
+          }
+        />
+      );
+    }
+
+    return (
+      <ul className="mt-3 divide-y divide-[#E7EFF7]">
+        {latestSavedJobs.map((job) => {
+          const isInactive = job.is_active === false;
+          const company = job.company_name || "Healthcare employer";
+          const place = job.city || job.location || "Location not specified";
+
+          return (
+            <li
+              key={job.id}
+              className="flex items-start justify-between gap-3 py-3.5 first:pt-1 last:pb-0"
+            >
+              <div className="min-w-0">
+                {isInactive ? (
+                  <p className="truncate text-sm font-bold text-slate-500">
+                    {job.title}
+                  </p>
+                ) : (
+                  <Link
+                    to={`/jobs/${job.id}`}
+                    state={{ from: "/pro/dashboard" }}
+                    className="block truncate text-sm font-bold text-[#142D4E] hover:text-[#0F766E] hover:underline"
+                  >
+                    {job.title}
+                  </Link>
+                )}
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {company} · {place}
+                </p>
+              </div>
+
+              <div className="shrink-0 text-right">
+                {isInactive ? (
+                  <div className="flex flex-col items-end gap-1">
+                    <span className="inline-block rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
+                      No longer active
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        !savedJobsHook.canToggle ||
+                        Boolean(savedJobsHook.pendingIds[String(job.id)])
+                      }
+                      onClick={() => savedJobsHook.toggleSave(job)}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:underline disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-xs font-medium text-slate-500">
+                    {formatSavedDate(job.savedAt)}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     );
   }
 
@@ -263,7 +374,8 @@ export default function ProDashboardPage() {
             <div className="shrink-0 text-right">
               <span
                 className={`inline-block rounded-md px-2.5 py-1 text-xs font-bold ${
-                  STATUS_STYLES[app.status] || "bg-[#E8F0F7] text-[#142D4E]"
+                  APPLICATION_STATUS_STYLES[app.status] ||
+                  "bg-[#E8F0F7] text-[#142D4E]"
                 }`}
               >
                 {app.status}
@@ -320,22 +432,59 @@ export default function ProDashboardPage() {
             Ranked from your qualifications and preferences.
           </p>
         </div>
+        {savedJobsHook.error && (
+          <ErrorBanner
+            message={`Bookmark status unavailable: ${savedJobsHook.error}`}
+            onRetry={savedJobsHook.retry}
+          />
+        )}
         {renderMatches()}
       </section>
 
-      {/* Application Activity (full width, latest 3) */}
-      <section
-        aria-labelledby="activity-title"
-        className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
-      >
-        <h2
-          id="activity-title"
-          className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+      {/* Bottom Row: Saved Jobs (latest 2) + Application Activity (latest 3) */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section
+          aria-labelledby="saved-jobs-title"
+          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
         >
-          Application activity
-        </h2>
-        {renderApplicationActivity()}
-      </section>
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="saved-jobs-title"
+              className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+            >
+              Saved jobs
+            </h2>
+            <Link
+              to="/pro/saved"
+              className="text-xs font-bold text-[#0F766E] hover:underline sm:text-sm"
+            >
+              View all
+            </Link>
+          </div>
+          {renderSavedJobs()}
+        </section>
+
+        <section
+          aria-labelledby="activity-title"
+          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="activity-title"
+              className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+            >
+              Application activity
+            </h2>
+            <Link
+              to="/pro/applications"
+              className="text-xs font-bold text-[#0F766E] hover:underline sm:text-sm"
+            >
+              View all
+            </Link>
+          </div>
+          {renderApplicationActivity()}
+        </section>
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export default function Topbar({ onMenuOpen }) {
   const { profile } = useEmployeeProfile();
 
   const [query, setQuery] = useState(() =>
-    pathname === "/pro/jobs" ? (params.get("keyword") ?? "") : "",
+    pathname === "/jobs" ? (params.get("keyword") ?? "") : "",
   );
   const debouncedQuery = useDebounce(query.trim(), 400);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -24,13 +24,28 @@ export default function Topbar({ onMenuOpen }) {
   const accountRef = useRef(null);
 
   function search(keyword) {
-    const onJobs = pathname === "/pro/jobs";
+    const onJobs = pathname === "/jobs";
     if (!keyword && !onJobs) return;
-    navigate(
-      `/pro/jobs${keyword ? `?keyword=${encodeURIComponent(keyword)}` : ""}`,
-      { replace: onJobs },
-    );
+    const nextParams = new URLSearchParams(onJobs ? params : undefined);
+    if (keyword) {
+      nextParams.set("keyword", keyword);
+    } else {
+      nextParams.delete("keyword");
+    }
+    nextParams.set("page", "1");
+    const qs = nextParams.toString();
+    navigate(`/jobs${qs ? `?${qs}` : ""}`, { replace: onJobs });
   }
+
+  // Keep input synced when URL keyword changes externally (e.g. Clear filters)
+  useEffect(() => {
+    if (document.activeElement === inputRef.current) return;
+    if (pathname === "/jobs") {
+      setQuery(params.get("keyword") ?? "");
+    } else {
+      setQuery("");
+    }
+  }, [pathname, params]);
 
   // Search as the user types, but only while the search box is in use
   useEffect(() => {

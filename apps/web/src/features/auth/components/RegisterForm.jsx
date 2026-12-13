@@ -8,6 +8,7 @@ import {
   Loader2,
   Stethoscope,
 } from "lucide-react";
+import { getSafeInternalPath } from "@/utils/safeRedirect";
 import { useAuth } from "../hooks/useAuth";
 
 const ROLES = [
@@ -113,6 +114,11 @@ export default function RegisterForm() {
       role,
     });
   }
+
+  const safeNext = getSafeInternalPath(params.get("next"), "");
+  const loginTo = safeNext
+    ? `/login?next=${encodeURIComponent(safeNext)}`
+    : "/login";
 
   return (
     <>
@@ -251,7 +257,7 @@ export default function RegisterForm() {
 
       <p className="mt-6 border-t border-[#E7EFF7] pt-5 text-center text-sm text-slate-500">
         Already have an account?{" "}
-        <Link to="/login" className={LINK}>
+        <Link to={loginTo} className={LINK}>
           Sign in
         </Link>
       </p>

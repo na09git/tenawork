@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
+import { signOut } from "@/services/authService";
+import { useAuthStore } from "@/store/useAuthStore";
 
 const NAV_LINKS = [
   { label: "Find Opportunities", to: "/jobs" },
@@ -30,7 +32,16 @@ function NavItem({ item, className, onClick }) {
 
 export default function PublicNavbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const isLoggedIn = Boolean(user && token);
+  const isEmployee = isLoggedIn && user?.role === "EMPLOYEE";
   const closeMenu = () => setMobileOpen(false);
+
+  async function handleLogout() {
+    closeMenu();
+    await signOut();
+  }
 
   // While open: lock page scroll, close on Escape or when the screen gets wide
   useEffect(() => {
@@ -75,24 +86,46 @@ export default function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          <Link
-            to="/login"
-            className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
-          >
-            Log In
-          </Link>
-          <Link
-            to="/register?role=EMPLOYEE"
-            className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
-          >
-            Sign Up as Clinician
-          </Link>
-          <Link
-            to="/register?role=EMPLOYER"
-            className="rounded-lg bg-[#18A999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#142D4E]/90"
-          >
-            Hire Talent
-          </Link>
+          {isLoggedIn ? (
+            <>
+              {isEmployee && (
+                <Link
+                  to="/pro/dashboard"
+                  className="rounded-lg bg-[#142D4E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
+                >
+                  Dashboard
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-red-300 hover:text-red-700"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
+              >
+                Log In
+              </Link>
+              <Link
+                to="/register?role=EMPLOYEE"
+                className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
+              >
+                Sign Up as Clinician
+              </Link>
+              <Link
+                to="/register?role=EMPLOYER"
+                className="rounded-lg bg-[#18A999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#142D4E]/90"
+              >
+                Hire Talent
+              </Link>
+            </>
+          )}
         </div>
 
         {/* Hamburger that morphs into an X */}
@@ -154,27 +187,50 @@ export default function PublicNavbar() {
             </nav>
 
             <div className="mt-5 flex flex-col gap-3">
-              <Link
-                to="/login"
-                onClick={closeMenu}
-                className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/register?role=EMPLOYEE"
-                onClick={closeMenu}
-                className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
-              >
-                Sign Up as Clinician
-              </Link>
-              <Link
-                to="/register?role=EMPLOYER"
-                onClick={closeMenu}
-                className="w-full rounded-lg bg-[#18A999] py-3 text-center text-sm font-semibold text-white"
-              >
-                Hire Talent
-              </Link>
+              {isLoggedIn ? (
+                <>
+                  {isEmployee && (
+                    <Link
+                      to="/pro/dashboard"
+                      onClick={closeMenu}
+                      className="w-full rounded-lg bg-[#142D4E] py-3 text-center text-sm font-semibold text-white"
+                    >
+                      Dashboard
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#142D4E]"
+                  >
+                    Log out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Link
+                    to="/login"
+                    onClick={closeMenu}
+                    className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
+                  >
+                    Log In
+                  </Link>
+                  <Link
+                    to="/register?role=EMPLOYEE"
+                    onClick={closeMenu}
+                    className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
+                  >
+                    Sign Up as Clinician
+                  </Link>
+                  <Link
+                    to="/register?role=EMPLOYER"
+                    onClick={closeMenu}
+                    className="w-full rounded-lg bg-[#18A999] py-3 text-center text-sm font-semibold text-white"
+                  >
+                    Hire Talent
+                  </Link>
+                </>
+              )}
             </div>
           </div>
         </div>

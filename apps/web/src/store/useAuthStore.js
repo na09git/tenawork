@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useProfileStore } from "./useProfileStore.js";
+import { useSavedJobsStore } from "./useSavedJobsStore.js";
 import { useWizardStore } from "./useWizardStore.js";
 
 function getStoredUser() {
@@ -23,11 +24,15 @@ export const useAuthStore = create((set, get) => ({
     if (previousUserId && user?.id && previousUserId !== user.id) {
       useWizardStore.getState().reset();
       useProfileStore.getState().reset();
+      useSavedJobsStore.getState().reset();
     }
     if (token) localStorage.setItem("tenawork.accessToken", token);
     if (refreshToken)
       localStorage.setItem("tenawork.refreshToken", refreshToken);
-    if (user) localStorage.setItem("tenawork.user", JSON.stringify(user));
+    if (user) {
+      localStorage.setItem("tenawork.user", JSON.stringify(user));
+      localStorage.setItem("tenawork.hasSignedIn", "true");
+    }
 
     set({
       user: user ?? get().user,
@@ -53,6 +58,7 @@ export const useAuthStore = create((set, get) => ({
     localStorage.removeItem("tenawork-auth"); // Clean up old persist key if present
     useWizardStore.getState().reset();
     useProfileStore.getState().reset();
+    useSavedJobsStore.getState().reset();
     set({
       user: null,
       token: null,

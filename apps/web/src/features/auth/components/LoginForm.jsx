@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { getSafeInternalPath } from "@/utils/safeRedirect";
 import { useAuth } from "../hooks/useAuth";
 
 const INPUT =
@@ -10,10 +11,15 @@ const ICON =
 const LINK = "font-semibold text-[#0F766E] hover:underline";
 
 export default function LoginForm() {
+  const [params] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const { login, isLoading, error } = useAuth();
+  const safeNext = getSafeInternalPath(params.get("next"), "");
+  const registerTo = safeNext
+    ? `/register?role=EMPLOYEE&next=${encodeURIComponent(safeNext)}`
+    : "/register";
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -122,7 +128,7 @@ export default function LoginForm() {
 
       <p className="mt-6 border-t border-[#E7EFF7] pt-6 text-center text-sm text-slate-500">
         New to TenaWork?{" "}
-        <Link to="/register" className={LINK}>
+        <Link to={registerTo} className={LINK}>
           Create an account
         </Link>
       </p>

@@ -12,7 +12,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 
 export const PRO_LINKS = [
   { label: "Overview", to: "/pro/dashboard", icon: Home },
-  { label: "Find Jobs", to: "/pro/jobs", icon: Search },
+  { label: "Find Jobs", to: "/jobs", icon: Search },
   { label: "Saved Jobs", to: "/pro/saved", icon: Bookmark },
   { label: "Applications", to: "/pro/applications", icon: FileText },
   { label: "Messages", to: "/pro/messages", icon: MessageSquare },

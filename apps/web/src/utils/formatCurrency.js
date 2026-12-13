@@ -16,13 +16,13 @@ export function formatSalaryRange(min, max, currency = "ETB") {
   const maxStr = formatCurrency(max, currency);
 
   if (minStr && maxStr) {
-    return `${minStr} – ${maxStr}`;
+    return `${minStr} – ${maxStr} / mo`;
   }
   if (minStr) {
-    return `From ${minStr}`;
+    return `From ${minStr} / mo`;
   }
   if (maxStr) {
-    return `Up to ${maxStr}`;
+    return `Up to ${maxStr} / mo`;
   }
   return "Salary not listed";
 }

@@ -1,6 +1,7 @@
 const BREAKDOWN_META = [
   { key: "location", label: "Location", max: 25 },
-  { key: "work_type", label: "Work type", max: 20 },
+  { key: "work_type", label: "Work type", max: 10 },
+  { key: "work_mode", label: "Work mode", max: 10 },
   { key: "salary", label: "Salary", max: 20 },
   { key: "institution_type", label: "Institution", max: 10 },
   { key: "languages", label: "Languages", max: 10 },

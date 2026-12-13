@@ -36,6 +36,16 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+export function isPublicPathname(pathname = "") {
+  return (
+    pathname === "/" ||
+    pathname === "/jobs" ||
+    pathname.startsWith("/jobs/") ||
+    pathname === "/login" ||
+    pathname === "/register"
+  );
+}
+
 // Auto-refresh when accessToken expires (401)
 api.interceptors.response.use(
   (response) => response,
@@ -115,7 +125,7 @@ api.interceptors.response.use(
         delete api.defaults.headers.common.Authorization;
         useAuthStore.getState().logout();
 
-        if (window.location.pathname !== "/login") {
+        if (!isPublicPathname(window.location.pathname)) {
           window.location.href = "/login";
         }
         return Promise.reject(refreshError);

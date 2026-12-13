@@ -1,13 +1,34 @@
 // src/app/Router.jsx
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Navigate,
+  useLocation,
+  useParams,
+} from "react-router-dom";
 import RoleGuard from "@/components/shared/RoleGuard.jsx";
 import AppShell from "@/components/layout/AppShell.jsx";
+import PublicLayout from "@/components/layout/PublicLayout.jsx";
 import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
 import LandingPage from "@/features/landing/LandingPage.jsx";
 import LoginForm from "@/features/auth/components/LoginForm.jsx";
 import RegisterForm from "@/features/auth/components/RegisterForm.jsx";
 import ProDashboardPage from "@/features/professional/pages/ProDashboardPage.jsx";
+import JobDiscoveryPage from "@/features/professional/pages/JobDiscoveryPage.jsx";
+import JobDetailsPage from "@/features/professional/pages/JobDetailsPage.jsx";
+import SavedJobsPage from "@/features/professional/pages/SavedJobsPage.jsx";
+import ApplicationsPage from "@/features/professional/pages/ApplicationsPage.jsx";
 import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
+
+function RedirectProJobs() {
+  const { search } = useLocation();
+  return <Navigate to={`/jobs${search}`} replace />;
+}
+
+function RedirectProJobDetails() {
+  const { id } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={`/jobs/${id}${search}`} replace />;
+}
 
 // Placeholder for sidebar pages that aren't built yet
 const comingSoon = (title) => (
@@ -19,6 +40,16 @@ export const router = createBrowserRouter([
     path: "/",
     element: <LandingPage />,
   },
+  {
+    element: <PublicLayout showFooter={false} />,
+    children: [{ path: "/jobs", element: <JobDiscoveryPage /> }],
+  },
+  {
+    element: <PublicLayout />,
+    children: [{ path: "/jobs/:id", element: <JobDetailsPage /> }],
+  },
+  { path: "/pro/jobs", element: <RedirectProJobs /> },
+  { path: "/pro/jobs/:id", element: <RedirectProJobDetails /> },
   {
     // Shared by both pages, so the card stays put while the forms animate
     element: <AuthLayout />,
@@ -36,9 +67,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: "dashboard", element: <ProDashboardPage /> },
-          { path: "jobs", element: comingSoon("Find Jobs") },
-          { path: "saved", element: comingSoon("Saved Jobs") },
-          { path: "applications", element: comingSoon("Applications") },
+          { path: "saved", element: <SavedJobsPage /> },
+          { path: "applications", element: <ApplicationsPage /> },
           { path: "messages", element: comingSoon("Messages") },
           { path: "preferences", element: <PreferenceWizardPage /> },
         ],

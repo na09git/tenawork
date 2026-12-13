@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -10,6 +10,8 @@ import {
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { DEFAULT_CITY_OPTIONS } from "@/features/professional/constants/preferenceOptions";
+import { getAvailableCities } from "@/services/jobService";
 import MetricsMarquee from "./MetricsMarque";
 
 const METRICS = [
@@ -38,14 +40,32 @@ const METRICS = [
 export default function HeroSection() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
-  const [location, setLocation] = useState("");
+  const [city, setCity] = useState("");
+  const [cities, setCities] = useState(DEFAULT_CITY_OPTIONS);
+
+  useEffect(() => {
+    let active = true;
+    getAvailableCities()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) {
+          setCities(list);
+        }
+      })
+      .catch(() => {
+        // Fallback to DEFAULT_CITY_OPTIONS
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleSearch(event) {
     event.preventDefault();
     const params = new URLSearchParams();
     if (keyword.trim()) params.set("keyword", keyword.trim());
-    if (location) params.set("location", location);
-    navigate(`/jobs?${params.toString()}`);
+    if (city) params.set("city", city);
+    const qs = params.toString();
+    navigate(`/jobs${qs ? `?${qs}` : ""}`);
   }
 
   return (
@@ -99,16 +119,17 @@ export default function HeroSection() {
               <div className="relative flex items-center border-t border-[#E7EFF7] py-2 sm:w-36 sm:border-t-0 sm:px-2 sm:py-0">
                 <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
                 <select
-                  aria-label="Location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
+                  aria-label="City"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
                   className="w-full appearance-none border-0 bg-transparent pl-2 pr-6 text-xs font-medium text-slate-500 focus:outline-none focus:ring-0 sm:text-sm"
                 >
                   <option value="">Location</option>
-                  <option value="Addis Ababa">Addis Ababa</option>
-                  <option value="Dire Dawa">Dire Dawa</option>
-                  <option value="Boston, MA">Boston, MA</option>
-                  <option value="Remote / Hybrid">Remote / Hybrid</option>
+                  {cities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-slate-400" />
               </div>

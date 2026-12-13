@@ -99,6 +99,7 @@ export const SHIFT_OPTIONS = [
 
 export const INSTITUTION_TYPE_OPTIONS = [
   "Hospital",
+  "Public Hospital",
   "Clinic",
   "Health Center",
 ];
@@ -133,6 +134,8 @@ export const LANGUAGE_OPTIONS = [
 // Step 4 options (aligned with backend seed.sql & scorer.py)
 export const HEALTH_PRIORITY_OPTIONS = [
   "Primary Care",
+  "Critical Care",
+  "Mental Health",
   "Maternal Health",
   "Infectious Diseases",
   "Surgery",

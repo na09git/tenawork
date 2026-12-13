@@ -16,8 +16,8 @@ function saveSession(payload) {
     localStorage.setItem("tenawork.user", JSON.stringify(data.user));
   }
 
-  // Keep Zustand store immediately in sync
   if (data?.user && data?.accessToken) {
+    localStorage.setItem("tenawork.hasSignedIn", "true");
     useAuthStore
       .getState()
       .setAuth(data.user, data.accessToken, data.refreshToken);
