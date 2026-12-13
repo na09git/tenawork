@@ -1,7 +1,11 @@
 const Conversation = require("../repositories/conversation.repository");
 const User = require("../repositories/user.repository");
+const Job = require("../repositories/job.repository");
 const catchAsync = require("../utils/catchAsync");
 const ApiError = require("../utils/apiError");
+
+const toMessageSenderRole = (role) =>
+  role === "EMPLOYER" ? "employer" : "candidate";
 
 const assertParticipant = async (conversationId, userId) => {
   const conv = await Conversation.findById(conversationId);
@@ -38,12 +42,28 @@ const startConversation = catchAsync(async (req, res) => {
       400,
     );
   }
+  if (candidate.role !== "EMPLOYEE") {
+    throw new ApiError(
+      "Conversations can only be started with EMPLOYEE candidates",
+      400,
+    );
+  }
+
+  if (jobId) {
+    const job = await Job.findById(jobId);
+    if (!job) {
+      throw new ApiError("Job not found", 404);
+    }
+    if (String(job.employer_id) !== String(req.user.id)) {
+      throw new ApiError("Forbidden: you do not own this job", 403);
+    }
+  }
 
   const data = await Conversation.createOrUpdateWithInitialMessage({
     employerId: req.user.id,
     candidateId,
     jobId,
-    senderRole: req.user.role,
+    senderRole: toMessageSenderRole(req.user.role),
     body: message.trim(),
   });
 
@@ -135,7 +155,7 @@ const sendMessage = catchAsync(async (req, res) => {
   const msg = await Conversation.addMessage({
     conversationId: id,
     senderId: userId,
-    senderRole: req.user.role,
+    senderRole: toMessageSenderRole(req.user.role),
     body: message.trim(),
   });
 

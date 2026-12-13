@@ -23,6 +23,8 @@ const findByProfessionalId = async (professionalId) => {
     `SELECT a.*,
             j.title AS job_title,
             j.location AS job_location,
+            j.city AS job_city,
+            j.is_active AS job_is_active,
             ep.company_name AS institution_name
      FROM applications a
      JOIN jobs j ON a.job_id = j.id
@@ -52,8 +54,19 @@ const findByJobId = async (jobId) => {
   return result.rows;
 };
 
+const findApplicantIdsByJobId = async (jobId) => {
+  const result = await query(
+    `SELECT professional_id
+     FROM applications
+     WHERE job_id = $1`,
+    [jobId],
+  );
+  return result.rows.map((row) => row.professional_id);
+};
+
 module.exports = {
   create,
   findByProfessionalId,
   findByJobId,
+  findApplicantIdsByJobId,
 };

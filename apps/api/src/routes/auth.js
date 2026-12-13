@@ -21,8 +21,8 @@ router.post(
       .isLength({ min: 6 })
       .withMessage("Password must be at least 6 characters"),
     body("role")
-      .isIn(["EMPLOYEE", "EMPLOYER", "ADMIN"])
-      .withMessage("Role must be valid enum"),
+      .isIn(["EMPLOYEE", "EMPLOYER"])
+      .withMessage("Role must be EMPLOYEE or EMPLOYER"),
   ]),
   register,
 );

@@ -1,5 +1,6 @@
 const EmployeeProfile = require("../repositories/employeeProfile.repository");
 const Job = require("../repositories/job.repository");
+const Application = require("../repositories/application.repository");
 const Match = require("../repositories/match.repository");
 const { matchEmployee, matchEmployer } = require("../services/aiClient");
 const catchAsync = require("../utils/catchAsync");
@@ -45,27 +46,85 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
   });
 });
 
+const toDesiredProfileFromJob = (job) => ({
+  location: job.city && String(job.city).trim() ? job.city : job.location,
+  city: job.city,
+  work_type: job.work_type,
+  work_mode: job.work_mode,
+  salary_min: job.salary_min,
+  salary_max: job.salary_max,
+  institution_type: job.institution_type,
+  languages: job.languages,
+  culture: job.culture,
+  health_priorities: job.health_priorities,
+  free_text: job.description,
+});
+
+const sanitizeCandidateForAi = (candidate) => ({
+  id: candidate.user_id || candidate.id,
+  user_id: candidate.user_id,
+  name: candidate.full_name || "Healthcare Professional",
+  location: candidate.location,
+  work_type: candidate.work_type,
+  work_mode: candidate.work_mode,
+  salary_min: candidate.salary_min,
+  salary_max: candidate.salary_max,
+  institution_type: candidate.institution_type,
+  languages: candidate.languages,
+  culture: candidate.culture,
+  health_priorities: candidate.health_priorities,
+  free_text: candidate.free_text,
+});
+
+const serializeMatchedCandidate = (candidate, match, hasApplied) => ({
+  candidate_id: candidate.user_id,
+  user_id: candidate.user_id,
+  name: candidate.full_name || "Healthcare Professional",
+  has_applied: hasApplied,
+  ...(hasApplied && candidate.email ? { email: candidate.email } : {}),
+  profession: candidate.profession ?? null,
+  clinical_specialty: candidate.clinical_specialty ?? null,
+  highest_qualification: candidate.highest_qualification ?? null,
+  years_experience: candidate.years_experience ?? null,
+  location: candidate.location ?? null,
+  willing_to_relocate: Boolean(candidate.willing_to_relocate),
+  work_type: candidate.work_type ?? null,
+  preferred_shifts: candidate.preferred_shifts ?? null,
+  work_mode: candidate.work_mode ?? null,
+  institution_type: candidate.institution_type ?? null,
+  salary_min: candidate.salary_min ?? null,
+  salary_max: candidate.salary_max ?? null,
+  languages: candidate.languages ?? [],
+  culture: candidate.culture ?? null,
+  health_priorities: candidate.health_priorities ?? [],
+  bio: candidate.free_text ?? null,
+  score: match.score,
+  breakdown: match.breakdown,
+});
+
 const getEmployerMatches = catchAsync(async (req, res) => {
-  let { desiredProfile } = req.body || {};
+  let { jobId, desiredProfile } = req.body || {};
+  let targetJob = null;
+
+  if (jobId) {
+    const job = await Job.findById(jobId);
+    if (!job) {
+      throw new ApiError("Job not found", 404);
+    }
+    if (String(job.employer_id) !== String(req.user.id)) {
+      throw new ApiError("Forbidden: you do not own this job", 403);
+    }
+    if (!job.is_active) {
+      throw new ApiError("Job not found", 404);
+    }
+    targetJob = job;
+  }
 
   if (!desiredProfile || Object.keys(desiredProfile).length === 0) {
-    const latestJob = await Job.findLatestActiveByEmployer(req.user.id);
-
-    if (latestJob) {
-      desiredProfile = {
-        location: latestJob.location,
-        work_type: latestJob.work_type,
-        salary_min: latestJob.salary_min,
-        salary_max: latestJob.salary_max,
-        institution_type: latestJob.institution_type,
-        languages: latestJob.languages,
-        culture: latestJob.culture,
-        health_priorities: latestJob.health_priorities,
-        free_text: latestJob.description,
-      };
-    } else {
-      desiredProfile = {};
+    if (!targetJob) {
+      targetJob = await Job.findLatestActiveByEmployer(req.user.id);
     }
+    desiredProfile = targetJob ? toDesiredProfileFromJob(targetJob) : {};
   }
 
   const candidates = await EmployeeProfile.findAllWithUsers();
@@ -78,23 +137,35 @@ const getEmployerMatches = catchAsync(async (req, res) => {
     });
   }
 
-  const aiResponse = await matchEmployer(desiredProfile, candidates);
+  const appliedIds = new Set(
+    targetJob
+      ? (await Application.findApplicantIdsByJobId(targetJob.id)).map(String)
+      : [],
+  );
+
+  const aiCandidates = candidates.map(sanitizeCandidateForAi);
+  const aiResponse = await matchEmployer(desiredProfile, aiCandidates);
   const matches = aiResponse.matches || [];
 
-  const topMatches = matches.slice(0, 10).map((match) => {
-    const fullCandidate = candidates.find(
-      (candidate) =>
-        String(candidate.user_id || candidate.id) ===
-        String(
-          match.candidate_id || match.candidateId || match.user_id || match.id,
-        ),
-    );
+  const topMatches = matches
+    .slice(0, 10)
+    .map((match) => {
+      const fullCandidate = candidates.find(
+        (candidate) =>
+          String(candidate.user_id || candidate.id) ===
+          String(
+            match.candidate_id ||
+              match.candidateId ||
+              match.user_id ||
+              match.id,
+          ),
+      );
 
-    return {
-      ...(fullCandidate || {}),
-      ...match,
-    };
-  });
+      if (!fullCandidate) return null;
+      const hasApplied = appliedIds.has(String(fullCandidate.user_id));
+      return serializeMatchedCandidate(fullCandidate, match, hasApplied);
+    })
+    .filter(Boolean);
 
   res.status(200).json({
     success: true,

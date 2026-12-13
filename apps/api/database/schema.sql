@@ -19,19 +19,29 @@ CREATE TABLE users (
 
 -- Employee profiles
 CREATE TABLE employee_profiles (
-  id                UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id           UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  location          VARCHAR(255),
-  work_type         VARCHAR(100),
-  salary_min        NUMERIC,
-  salary_max        NUMERIC,
-  institution_type  VARCHAR(100),
-  languages         TEXT[],
-  culture           VARCHAR(100),
-  health_priorities TEXT[],
-  free_text         TEXT,
-  created_at        TIMESTAMP DEFAULT NOW(),
-  updated_at        TIMESTAMP DEFAULT NOW()
+  id                    UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id               UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  profession            VARCHAR(120),
+  highest_qualification VARCHAR(120),
+  clinical_specialty    VARCHAR(120),
+  years_experience      NUMERIC(4,1) CHECK (years_experience >= 0),
+  professional_license  VARCHAR(150),
+  certifications        TEXT[],
+  location              VARCHAR(255),
+  willing_to_relocate   BOOLEAN NOT NULL DEFAULT FALSE,
+  work_type             VARCHAR(100),
+  preferred_shifts      VARCHAR(100),
+  work_mode             VARCHAR(100),
+  salary_min            NUMERIC,
+  salary_max            NUMERIC,
+  institution_type      VARCHAR(100),
+  languages             TEXT[],
+  culture               VARCHAR(100),
+  health_priorities     TEXT[],
+  free_text             TEXT,
+  is_complete           BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at            TIMESTAMP DEFAULT NOW(),
+  updated_at            TIMESTAMP DEFAULT NOW()
 );
 
 -- Employer profiles
@@ -51,7 +61,11 @@ CREATE TABLE jobs (
   employer_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title             VARCHAR(255) NOT NULL,
   location          VARCHAR(255) NOT NULL,
+  city              VARCHAR(100),
+  lng               DOUBLE PRECISION,
+  lat               DOUBLE PRECISION,
   work_type         VARCHAR(100) NOT NULL,
+  work_mode         VARCHAR(100),
   salary_min        NUMERIC NOT NULL,
   salary_max        NUMERIC NOT NULL,
   institution_type  VARCHAR(100) NOT NULL,
@@ -63,3 +77,14 @@ CREATE TABLE jobs (
   created_at        TIMESTAMP DEFAULT NOW(),
   updated_at        TIMESTAMP DEFAULT NOW()
 );
+
+-- Saved jobs
+CREATE TABLE saved_jobs (
+  id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  professional_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id          UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT unique_saved_job UNIQUE (professional_id, job_id)
+);
+
+CREATE INDEX idx_saved_jobs_prof_id ON saved_jobs(professional_id);

@@ -6,6 +6,9 @@ const { generateTokens, verifyToken } = require("../utils/generateTokens");
 
 const register = catchAsync(async (req, res, next) => {
   const { full_name, email, password, role } = req.body;
+  if (!["EMPLOYEE", "EMPLOYER"].includes(role)) {
+    return next(new ApiError("Role must be EMPLOYEE or EMPLOYER", 400));
+  }
   const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await User.createWithProfile({

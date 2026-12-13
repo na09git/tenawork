@@ -2,8 +2,9 @@ const { query } = require("../config/db");
 
 const findNonDismissedActiveJobs = async (userId) => {
   const result = await query(
-    `SELECT j.*
+    `SELECT j.*, ep.company_name
      FROM jobs j
+     LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
      WHERE j.is_active = true
        AND NOT EXISTS (
          SELECT 1

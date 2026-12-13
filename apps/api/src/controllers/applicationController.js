@@ -4,6 +4,7 @@ const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
 
 const APPLICANT_ROLES = ["EMPLOYEE", "PROFESSIONAL"];
+const MAX_COVER_LETTER_LENGTH = 2000;
 
 const createApplication = catchAsync(async (req, res, next) => {
   if (!APPLICANT_ROLES.includes(req.user.role)) {
@@ -13,6 +14,19 @@ const createApplication = catchAsync(async (req, res, next) => {
   const { jobId, coverLetter } = req.body;
   if (!jobId) {
     return next(new ApiError("Job ID is required", 400));
+  }
+  if (coverLetter !== undefined && coverLetter !== null) {
+    if (typeof coverLetter !== "string") {
+      return next(new ApiError("Cover letter must be text", 400));
+    }
+    if (coverLetter.length > MAX_COVER_LETTER_LENGTH) {
+      return next(
+        new ApiError(
+          `Cover letter must be ${MAX_COVER_LETTER_LENGTH} characters or fewer`,
+          400,
+        ),
+      );
+    }
   }
 
   const activeJob = await Job.findActiveById(jobId);
@@ -43,8 +57,11 @@ const getApplications = catchAsync(async (req, res, next) => {
     id: row.id,
     jobId: row.job_id,
     jobTitle: row.job_title,
-    institution: row.institution_name || "Unknown Institution",
+    institution: row.institution_name || "Healthcare employer",
     location: row.job_location,
+    city: row.job_city || null,
+    isActive: row.job_is_active !== false,
+    coverLetter: row.cover_letter || "",
     dateApplied: row.applied_at,
     status: row.status,
   }));

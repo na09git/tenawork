@@ -5,6 +5,7 @@ const UPDATABLE_FIELDS = {
   location: "location",
   city: "city",
   workType: "work_type",
+  workMode: "work_mode",
   salaryMin: "salary_min",
   salaryMax: "salary_max",
   institutionType: "institution_type",
@@ -16,10 +17,10 @@ const UPDATABLE_FIELDS = {
 };
 
 const SORT_OPTIONS = {
-  newest: "created_at DESC",
-  oldest: "created_at ASC",
-  salaryHigh: "salary_max DESC NULLS LAST",
-  salaryLow: "salary_min ASC NULLS LAST",
+  newest: "j.created_at DESC",
+  oldest: "j.created_at ASC",
+  salaryHigh: "j.salary_max DESC NULLS LAST",
+  salaryLow: "j.salary_min ASC NULLS LAST",
 };
 
 const findById = async (jobId) => {
@@ -27,9 +28,32 @@ const findById = async (jobId) => {
   return result.rows[0] || null;
 };
 
+const PUBLIC_JOB_COLUMNS = `
+  j.id,
+  j.title,
+  j.location,
+  j.city,
+  j.work_type,
+  j.work_mode,
+  j.salary_min,
+  j.salary_max,
+  j.institution_type,
+  j.languages,
+  j.culture,
+  j.health_priorities,
+  j.description,
+  j.is_active,
+  j.created_at,
+  j.updated_at,
+  ep.company_name
+`;
+
 const findActiveById = async (jobId) => {
   const result = await query(
-    `SELECT * FROM jobs WHERE id = $1 AND is_active = true`,
+    `SELECT ${PUBLIC_JOB_COLUMNS}
+     FROM jobs j
+     LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
+     WHERE j.id = $1 AND j.is_active = true`,
     [jobId],
   );
   return result.rows[0] || null;
@@ -53,6 +77,7 @@ const findAllActive = async ({
   radiusKm,
   includeRemote,
   workType,
+  workMode,
   institutionType,
   keyword,
   salaryMin,
@@ -61,12 +86,14 @@ const findAllActive = async ({
   page = 1,
   limit = 10,
 } = {}) => {
-  const whereClauses = [`is_active = true`];
+  const whereClauses = [`j.is_active = true`];
   const params = [];
 
-  if (keyword) {
-    params.push(`%${keyword}%`);
-    whereClauses.push(`title ILIKE $${params.length}`);
+  if (keyword && String(keyword).trim() !== "") {
+    params.push(`%${String(keyword).trim()}%`);
+    whereClauses.push(
+      `(j.title ILIKE $${params.length} OR j.description ILIKE $${params.length} OR ep.company_name ILIKE $${params.length})`,
+    );
   }
 
   // Location filtering: Pure-SQL Haversine radius search OR exact city match (+ optional remote jobs)
@@ -106,15 +133,15 @@ const findAllActive = async ({
 
     locationConditions.push(
       `(
-        lat IS NOT NULL AND lng IS NOT NULL
-        AND lat BETWEEN $${pMinLat} AND $${pMaxLat}
-        AND lng BETWEEN $${pMinLng} AND $${pMaxLng}
+        j.lat IS NOT NULL AND j.lng IS NOT NULL
+        AND j.lat BETWEEN $${pMinLat} AND $${pMaxLat}
+        AND j.lng BETWEEN $${pMinLng} AND $${pMaxLng}
         AND (
           6371 * ACOS(
             LEAST(1.0, GREATEST(-1.0,
-              COS(RADIANS($${pLat})) * COS(RADIANS(lat)) *
-              COS(RADIANS(lng) - RADIANS($${pLng})) +
-              SIN(RADIANS($${pLat})) * SIN(RADIANS(lat))
+              COS(RADIANS($${pLat})) * COS(RADIANS(j.lat)) *
+              COS(RADIANS(j.lng) - RADIANS($${pLng})) +
+              SIN(RADIANS($${pLat})) * SIN(RADIANS(j.lat))
             ))
           )
         ) <= $${pRadius}
@@ -122,44 +149,56 @@ const findAllActive = async ({
     );
   } else if (city) {
     params.push(city.trim().toLowerCase());
-    locationConditions.push(`LOWER(TRIM(city)) = $${params.length}`);
+    locationConditions.push(`LOWER(TRIM(j.city)) = $${params.length}`);
   } else if (location) {
     params.push(location);
-    locationConditions.push(`location ILIKE $${params.length}`);
+    locationConditions.push(`j.location ILIKE $${params.length}`);
   }
 
   if (locationConditions.length > 0) {
     if (includeRemote === "true" || includeRemote === true) {
-      whereClauses.push(`(${locationConditions[0]} OR work_type = 'REMOTE')`);
+      whereClauses.push(
+        `(${locationConditions[0]} OR LOWER(TRIM(j.work_mode)) = 'remote')`,
+      );
     } else {
       whereClauses.push(locationConditions[0]);
     }
   }
 
   if (workType) {
-    params.push(workType);
-    whereClauses.push(`work_type = $${params.length}`);
+    params.push(String(workType).trim());
+    whereClauses.push(`LOWER(TRIM(j.work_type)) = LOWER(TRIM($${params.length}))`);
+  }
+
+  if (workMode) {
+    params.push(String(workMode).trim());
+    whereClauses.push(`LOWER(TRIM(j.work_mode)) = LOWER(TRIM($${params.length}))`);
   }
 
   if (institutionType) {
-    params.push(institutionType);
-    whereClauses.push(`institution_type = $${params.length}`);
+    params.push(String(institutionType).trim());
+    whereClauses.push(
+      `LOWER(TRIM(j.institution_type)) = LOWER(TRIM($${params.length}))`,
+    );
   }
 
   if (salaryMin !== undefined && salaryMin !== "") {
     params.push(Number(salaryMin));
-    whereClauses.push(`salary_max >= $${params.length}`);
+    whereClauses.push(`j.salary_max >= $${params.length}`);
   }
 
   if (salaryMax !== undefined && salaryMax !== "") {
     params.push(Number(salaryMax));
-    whereClauses.push(`salary_min <= $${params.length}`);
+    whereClauses.push(`j.salary_min <= $${params.length}`);
   }
 
   const whereSql = whereClauses.join(" AND ");
 
   const countResult = await query(
-    `SELECT COUNT(*)::int AS total FROM jobs WHERE ${whereSql}`,
+    `SELECT COUNT(*)::int AS total
+     FROM jobs j
+     LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
+     WHERE ${whereSql}`,
     params,
   );
   const total = countResult.rows[0].total;
@@ -167,12 +206,14 @@ const findAllActive = async ({
   const orderBy = SORT_OPTIONS[sort] || SORT_OPTIONS.newest;
 
   const safePage = Math.max(1, parseInt(page, 10) || 1);
-  const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
+  const safeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
   const offset = (safePage - 1) * safeLimit;
 
   params.push(safeLimit, offset);
   const dataSql = `
-    SELECT * FROM jobs
+    SELECT ${PUBLIC_JOB_COLUMNS}
+    FROM jobs j
+    LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
     WHERE ${whereSql}
     ORDER BY ${orderBy}
     LIMIT $${params.length - 1} OFFSET $${params.length}
@@ -239,6 +280,7 @@ const create = async (employerId, jobData) => {
     city,
     coordinates, // [lng, lat]
     workType,
+    workMode,
     salaryMin,
     salaryMax,
     institutionType,
@@ -259,9 +301,9 @@ const create = async (employerId, jobData) => {
 
   const result = await query(
     `INSERT INTO jobs
-       (employer_id, title, location, city, lng, lat, work_type, salary_min, salary_max,
+       (employer_id, title, location, city, lng, lat, work_type, work_mode, salary_min, salary_max,
         institution_type, languages, culture, health_priorities, description)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING *`,
     [
       employerId,
@@ -271,6 +313,7 @@ const create = async (employerId, jobData) => {
       lng,
       lat,
       workType,
+      workMode,
       salaryMin,
       salaryMax,
       institutionType,

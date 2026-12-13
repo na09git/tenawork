@@ -92,6 +92,14 @@ const createJob = catchAsync(async (req, res) => {
     }
   }
 
+  if (
+    payload.salaryMin !== undefined &&
+    payload.salaryMax !== undefined &&
+    Number(payload.salaryMax) < Number(payload.salaryMin)
+  ) {
+    throw new ApiError("Maximum salary cannot be below minimum salary", 400);
+  }
+
   const job = await Job.create(req.user.id, payload);
 
   res.status(201).json({
@@ -105,13 +113,32 @@ const updateJob = catchAsync(async (req, res) => {
     throw new ApiError("Forbidden", 403);
   }
 
-  await verifyJobOwnership(req.params.id, req.user.id);
+  const existingJob = await verifyJobOwnership(req.params.id, req.user.id);
 
   if (Object.keys(req.body).length === 0) {
     throw new ApiError("No fields provided to update", 400);
   }
 
   const payload = { ...req.body };
+
+  const effectiveSalaryMin =
+    payload.salaryMin !== undefined && payload.salaryMin !== ""
+      ? payload.salaryMin
+      : existingJob.salary_min;
+  const effectiveSalaryMax =
+    payload.salaryMax !== undefined && payload.salaryMax !== ""
+      ? payload.salaryMax
+      : existingJob.salary_max;
+
+  if (
+    effectiveSalaryMin !== null &&
+    effectiveSalaryMin !== undefined &&
+    effectiveSalaryMax !== null &&
+    effectiveSalaryMax !== undefined &&
+    Number(effectiveSalaryMax) < Number(effectiveSalaryMin)
+  ) {
+    throw new ApiError("Maximum salary cannot be below minimum salary", 400);
+  }
 
   if (
     (!payload.coordinates || payload.coordinates.length !== 2) &&

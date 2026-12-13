@@ -8,8 +8,13 @@ const validate = (rules) => {
     (req, res, next) => {
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
-        const errorMessages = errors.array().map((err) => err.msg);
-        return res.status(400).json({ success: false, error: errorMessages });
+        const list = errors.array();
+        const errorMessages = list.map((err) => err.msg);
+        return res.status(400).json({
+          success: false,
+          error: errorMessages,
+          errors: list.map((err) => ({ field: err.path, message: err.msg })),
+        });
       }
       next();
     },
