@@ -325,3 +325,72 @@ test("complete profile with no optional fields (no certifications, salaryMax, cu
   assert.equal(body.data.isComplete, true);
   assert.equal(body.data.profileCompletion, 100);
 });
+
+test("PUT /employees/profile overwrites snake_case fields and validates snake_case salary range", async () => {
+  fakeProfiles.clear();
+  const token = employeeToken("user-snake-case");
+
+  // Seed initial completed profile in camelCase
+  const initRes = await fetch(`${baseUrl}/employees/profile`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ ...FULL_VALID_PROFILE, isComplete: true }),
+  });
+  assert.equal(initRes.status, 200);
+
+  // Overwrite with snake_case payload matching PostgreSQL column names
+  const updateRes = await fetch(`${baseUrl}/employees/profile`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      work_type: "Contract",
+      work_mode: "Remote",
+      salary_min: 32000,
+      salary_max: 50000,
+      clinical_specialty: "Pediatrics",
+      highest_qualification: "MD",
+      professional_license: "Ethiopia MD · Active",
+      health_priorities: ["Maternal Health", "Mental Health"],
+      free_text: "Updated via snake_case payload",
+      years_experience: 8,
+      preferred_shifts: "Night shifts",
+      institution_type: "Public Hospital",
+      willing_to_relocate: true,
+    }),
+  });
+  const updateBody = await updateRes.json();
+  assert.equal(updateRes.status, 200);
+  assert.equal(updateBody.data.work_type, "Contract");
+  assert.equal(updateBody.data.work_mode, "Remote");
+  assert.equal(updateBody.data.salary_min, 32000);
+  assert.equal(updateBody.data.salary_max, 50000);
+  assert.equal(updateBody.data.clinical_specialty, "Pediatrics");
+  assert.equal(updateBody.data.highest_qualification, "MD");
+  assert.equal(updateBody.data.professional_license, "Ethiopia MD · Active");
+  assert.deepEqual(updateBody.data.health_priorities, [
+    "Maternal Health",
+    "Mental Health",
+  ]);
+  assert.equal(updateBody.data.free_text, "Updated via snake_case payload");
+  assert.equal(updateBody.data.years_experience, 8);
+  assert.equal(updateBody.data.preferred_shifts, "Night shifts");
+  assert.equal(updateBody.data.institution_type, "Public Hospital");
+  assert.equal(updateBody.data.willing_to_relocate, true);
+
+  // Validate snake_case salary_max < salary_min rejects with 400
+  const badSalaryRes = await fetch(`${baseUrl}/employees/profile`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ salary_min: 40000, salary_max: 30000 }),
+  });
+  assert.equal(badSalaryRes.status, 400);
+});

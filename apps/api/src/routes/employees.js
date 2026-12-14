@@ -6,10 +6,16 @@ const {
   getProfile,
   updateProfile,
 } = require("../controllers/employeeController");
+const { normalizeProfilePayload } = require("../repositories/employeeProfile.repository");
 const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate");
 
 const router = express.Router();
+
+const normalizeProfileBody = (req, _res, next) => {
+  req.body = normalizeProfilePayload(req.body);
+  next();
+};
 
 const isProvided = (value) =>
   value !== undefined && value !== null && value !== "";
@@ -92,6 +98,11 @@ const validateProfileRules = [
 router.use(requireAuth, authorize("EMPLOYEE"));
 
 router.get("/profile", getProfile);
-router.put("/profile", validate(validateProfileRules), updateProfile);
+router.put(
+  "/profile",
+  normalizeProfileBody,
+  validate(validateProfileRules),
+  updateProfile,
+);
 
 module.exports = router;

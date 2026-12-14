@@ -16,7 +16,11 @@ const getProfile = catchAsync(async (req, res) => {
 });
 
 const updateProfile = catchAsync(async (req, res) => {
-  const profile = await EmployeeProfile.upsertByUserId(req.user.id, req.body);
+  const normalizedPayload = EmployeeProfile.normalizeProfilePayload(req.body);
+  const profile = await EmployeeProfile.upsertByUserId(
+    req.user.id,
+    normalizedPayload,
+  );
 
   res.status(200).json({
     success: true,

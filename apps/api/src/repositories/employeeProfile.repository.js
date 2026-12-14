@@ -72,7 +72,40 @@ const mergeArray = (incoming, existingValue) => {
   return existingValue ?? [];
 };
 
-const upsertByUserId = async (userId, profileData = {}) => {
+const PROFILE_SNAKE_TO_CAMEL = {
+  highest_qualification: "highestQualification",
+  clinical_specialty: "clinicalSpecialty",
+  years_experience: "yearsExperience",
+  professional_license: "professionalLicense",
+  willing_to_relocate: "willingToRelocate",
+  work_type: "workType",
+  preferred_shifts: "preferredShifts",
+  work_mode: "workMode",
+  salary_min: "salaryMin",
+  salary_max: "salaryMax",
+  institution_type: "institutionType",
+  health_priorities: "healthPriorities",
+  free_text: "freeText",
+  is_complete: "isComplete",
+};
+
+// Map PostgreSQL-style snake_case keys to camelCase while preserving explicit null/""/[]/0/false.
+const normalizeProfilePayload = (raw = {}) => {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const normalized = { ...raw };
+  for (const [snakeKey, camelKey] of Object.entries(PROFILE_SNAKE_TO_CAMEL)) {
+    if (
+      normalized[camelKey] === undefined &&
+      normalized[snakeKey] !== undefined
+    ) {
+      normalized[camelKey] = normalized[snakeKey];
+    }
+  }
+  return normalized;
+};
+
+const upsertByUserId = async (userId, rawProfileData = {}) => {
+  const profileData = normalizeProfilePayload(rawProfileData);
   const existingRes = await query(
     `SELECT * FROM employee_profiles WHERE user_id = $1`,
     [userId],
@@ -245,4 +278,5 @@ module.exports = {
   upsertByUserId,
   findAllWithUsers,
   computeProfileCompletion,
+  normalizeProfilePayload,
 };

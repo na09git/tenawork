@@ -1,10 +1,10 @@
 const { query } = require("../config/db");
-
 const SAVED_JOB_SELECT = `
   SELECT j.id,
          sj.id AS "savedId",
          sj.created_at AS "savedAt",
          j.title,
+         j.created_at,
          ep.company_name,
          j.city,
          j.location,

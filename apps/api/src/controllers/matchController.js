@@ -2,7 +2,7 @@ const EmployeeProfile = require("../repositories/employeeProfile.repository");
 const Job = require("../repositories/job.repository");
 const Application = require("../repositories/application.repository");
 const Match = require("../repositories/match.repository");
-const { matchEmployee, matchEmployer } = require("../services/aiClient");
+const aiClient = require("../services/aiClient");
 const catchAsync = require("../utils/catchAsync");
 const ApiError = require("../utils/apiError");
 
@@ -10,7 +10,7 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
   const userId = req.user.id;
   const profile = await EmployeeProfile.findByUserId(userId);
 
-  if (!profile || !profile.location) {
+  if (!profile || (!profile.location && !profile.city)) {
     throw new ApiError("Complete your profile first", 400);
   }
 
@@ -24,13 +24,24 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
     });
   }
 
-  const aiResponse = await matchEmployee(profile, jobs);
-  const matches = aiResponse.matches || [];
+  const formattedProfile = aiClient.formatPreferencesForAi(profile);
+  const formattedJobs = jobs.map(aiClient.formatJobForAi);
 
-  const topMatches = matches.slice(0, 3).map((match) => {
-    const fullJob = jobs.find(
-      (job) =>
-        String(job.id) === String(match.job_id || match.jobId || match.id),
+  const aiResponse = await aiClient.matchEmployee(
+    formattedProfile,
+    formattedJobs,
+  );
+  const matches = Array.isArray(aiResponse?.matches)
+    ? aiResponse.matches
+    : [];
+  const sortedMatches = [...matches].sort(
+    (a, b) => (Number(b.score) || 0) - (Number(a.score) || 0),
+  );
+
+  const topMatches = sortedMatches.slice(0, 3).map((match) => {
+    const matchJobId = match.job_id || match.jobId || match.id;
+    const fullJob = formattedJobs.find(
+      (job) => String(job.id) === String(matchJobId),
     );
 
     return {
@@ -144,7 +155,7 @@ const getEmployerMatches = catchAsync(async (req, res) => {
   );
 
   const aiCandidates = candidates.map(sanitizeCandidateForAi);
-  const aiResponse = await matchEmployer(desiredProfile, aiCandidates);
+  const aiResponse = await aiClient.matchEmployer(desiredProfile, aiCandidates);
   const matches = aiResponse.matches || [];
 
   const topMatches = matches
