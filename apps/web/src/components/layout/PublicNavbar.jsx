@@ -88,7 +88,7 @@ export default function PublicNavbar() {
               {isEmployee && (
                 <Link
                   to="/pro/dashboard"
-                  className="rounded-lg bg-[#18a999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
+                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#18a999]"
                 >
                   Dashboard
                 </Link>
@@ -165,8 +165,8 @@ export default function PublicNavbar() {
         <div className="overflow-hidden">
           <div
             className={`max-h-[calc(100dvh-4rem)] overflow-y-auto px-5 pb-6 transition-all duration-300 motion-reduce:transition-none ${mobileOpen
-                ? "translate-y-0 opacity-100 delay-75"
-                : "-translate-y-3 opacity-0"
+              ? "translate-y-0 opacity-100 delay-75"
+              : "-translate-y-3 opacity-0"
               }`}
           >
             <nav aria-label="Mobile navigation">

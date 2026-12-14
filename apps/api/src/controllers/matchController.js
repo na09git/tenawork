@@ -3,6 +3,9 @@ const Job = require("../repositories/job.repository");
 const Application = require("../repositories/application.repository");
 const Match = require("../repositories/match.repository");
 const aiClient = require("../services/aiClient");
+const {
+  filterKnownHealthPriorities,
+} = require("../constants/healthPriorities");
 const catchAsync = require("../utils/catchAsync");
 const ApiError = require("../utils/apiError");
 
@@ -57,35 +60,53 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
   });
 });
 
-const toDesiredProfileFromJob = (job) => ({
-  location: job.city && String(job.city).trim() ? job.city : job.location,
-  city: job.city,
-  work_type: job.work_type,
-  work_mode: job.work_mode,
-  salary_min: job.salary_min,
-  salary_max: job.salary_max,
-  institution_type: job.institution_type,
-  languages: job.languages,
-  culture: job.culture,
-  health_priorities: job.health_priorities,
-  free_text: job.description,
-});
+const toOptionalNumber = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
 
-const sanitizeCandidateForAi = (candidate) => ({
-  id: candidate.user_id || candidate.id,
-  user_id: candidate.user_id,
-  name: candidate.full_name || "Healthcare Professional",
-  location: candidate.location,
-  work_type: candidate.work_type,
-  work_mode: candidate.work_mode,
-  salary_min: candidate.salary_min,
-  salary_max: candidate.salary_max,
-  institution_type: candidate.institution_type,
-  languages: candidate.languages,
-  culture: candidate.culture,
-  health_priorities: candidate.health_priorities,
-  free_text: candidate.free_text,
-});
+const toDesiredProfileFromJob = (job) => {
+  const salaryOfferMin = toOptionalNumber(job.salary_min);
+  const salaryOfferMax = toOptionalNumber(job.salary_max);
+  return {
+    location: job.city && String(job.city).trim() ? job.city : job.location,
+    city: job.city,
+    work_type: job.work_type,
+    work_mode: job.work_mode,
+    salary_min: salaryOfferMin,
+    salary_max: salaryOfferMax,
+    salary_offer_min: salaryOfferMin,
+    salary_offer_max: salaryOfferMax,
+    institution_type: job.institution_type,
+    languages: job.languages,
+    culture: job.culture,
+    health_priorities: job.health_priorities,
+    free_text: job.description,
+  };
+};
+
+const sanitizeCandidateForAi = (candidate) => {
+  const salaryMin = toOptionalNumber(candidate.salary_min);
+  const salaryMax = toOptionalNumber(candidate.salary_max);
+  return {
+    id: candidate.user_id || candidate.id,
+    user_id: candidate.user_id,
+    name: candidate.full_name || "Healthcare Professional",
+    location: candidate.location,
+    work_type: candidate.work_type,
+    work_mode: candidate.work_mode,
+    salary_min: salaryMin,
+    salary_max: salaryMax,
+    salary_expectation_min: salaryMin,
+    salary_expectation_max: salaryMax,
+    institution_type: candidate.institution_type,
+    languages: candidate.languages,
+    culture: candidate.culture,
+    health_priorities: candidate.health_priorities,
+    free_text: candidate.free_text,
+  };
+};
 
 const serializeMatchedCandidate = (candidate, match, hasApplied) => ({
   candidate_id: candidate.user_id,
@@ -107,7 +128,7 @@ const serializeMatchedCandidate = (candidate, match, hasApplied) => ({
   salary_max: candidate.salary_max ?? null,
   languages: candidate.languages ?? [],
   culture: candidate.culture ?? null,
-  health_priorities: candidate.health_priorities ?? [],
+  health_priorities: filterKnownHealthPriorities(candidate.health_priorities),
   bio: candidate.free_text ?? null,
   score: match.score,
   breakdown: match.breakdown,

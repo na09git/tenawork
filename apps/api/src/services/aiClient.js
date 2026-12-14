@@ -28,6 +28,30 @@ const formatPreferencesForAi = (preferences = {}) => {
     city: city || null,
     salary_min: toOptionalNumber(preferences.salary_min ?? preferences.salaryMin),
     salary_max: toOptionalNumber(preferences.salary_max ?? preferences.salaryMax),
+    salary_offer_min: toOptionalNumber(
+      preferences.salary_offer_min ??
+        preferences.salaryOfferMin ??
+        preferences.salary_min ??
+        preferences.salaryMin,
+    ),
+    salary_offer_max: toOptionalNumber(
+      preferences.salary_offer_max ??
+        preferences.salaryOfferMax ??
+        preferences.salary_max ??
+        preferences.salaryMax,
+    ),
+    salary_expectation_min: toOptionalNumber(
+      preferences.salary_expectation_min ??
+        preferences.salaryExpectationMin ??
+        preferences.salary_min ??
+        preferences.salaryMin,
+    ),
+    salary_expectation_max: toOptionalNumber(
+      preferences.salary_expectation_max ??
+        preferences.salaryExpectationMax ??
+        preferences.salary_max ??
+        preferences.salaryMax,
+    ),
     years_experience: toOptionalNumber(
       preferences.years_experience ?? preferences.yearsExperience,
     ),

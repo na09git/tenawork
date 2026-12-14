@@ -35,7 +35,6 @@ export default function ProSidebar({ onNavigate }) {
     <div className="px-[18px] py-[26px]">
       <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5">
         <TenaWorkLogo />
-
       </Link>
       <div className="mt-[22px] pt-[17px]">
         <p className="text-xs font-bold text-[#152C4E]">

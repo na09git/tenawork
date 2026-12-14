@@ -268,7 +268,8 @@ const findAllWithUsers = async () => {
   const result = await query(
     `SELECT p.*, u.email, u.full_name
      FROM employee_profiles p
-     JOIN users u ON p.user_id = u.id`,
+     JOIN users u ON p.user_id = u.id
+     WHERE p.is_complete = true`,
   );
   return result.rows;
 };

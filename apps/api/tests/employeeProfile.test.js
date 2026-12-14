@@ -393,4 +393,17 @@ test("PUT /employees/profile overwrites snake_case fields and validates snake_ca
     body: JSON.stringify({ salary_min: 40000, salary_max: 30000 }),
   });
   assert.equal(badSalaryRes.status, 400);
+
+  // Reject unknown healthPriorities values
+  const badPrioritiesRes = await fetch(`${baseUrl}/employees/profile`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      healthPriorities: ["Primary Care", "Personal health note"],
+    }),
+  });
+  assert.equal(badPrioritiesRes.status, 400);
 });

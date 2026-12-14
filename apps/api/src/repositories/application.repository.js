@@ -39,6 +39,7 @@ const findByProfessionalId = async (professionalId) => {
 const findByJobId = async (jobId) => {
   const result = await query(
     `SELECT a.*,
+            u.full_name AS applicant_name,
             u.email AS applicant_email,
             ep.work_type AS applicant_work_type,
             ep.location AS applicant_location,

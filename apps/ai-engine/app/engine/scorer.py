@@ -111,6 +111,14 @@ def score_free_text_bonus(pref_text, actual_text, actual_fields):
     score = overlap * 1.0
     return min(score, 5.0)
 
+def _first_present(mapping, *keys):
+    for key in keys:
+        value = mapping.get(key)
+        if value is not None:
+            return value
+    return None
+
+
 def score_match(preferences, item, is_employee_matching=True):
     """Calculate the match score and return total score + breakdown."""
     breakdown = {}
@@ -129,8 +137,10 @@ def score_match(preferences, item, is_employee_matching=True):
         )
     else:
         breakdown['salary'] = score_salary(
-            item.get('salary_expectation_min'), item.get('salary_expectation_max'),
-            preferences.get('salary_offer_min'), preferences.get('salary_offer_max')
+            _first_present(item, 'salary_expectation_min', 'salary_min'),
+            _first_present(item, 'salary_expectation_max', 'salary_max'),
+            _first_present(preferences, 'salary_offer_min', 'salary_min'),
+            _first_present(preferences, 'salary_offer_max', 'salary_max'),
         )
         
     breakdown['institution_type'] = score_institution_type(preferences.get('institution_type'), item.get('institution_type'))

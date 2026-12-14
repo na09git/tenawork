@@ -44,6 +44,36 @@ def test_employer_match_endpoint_returns_matches():
     assert "matches" in payload
     assert len(payload["matches"]) >= 1
     assert payload["matches"][0]["score"] == 100.0
+
+
+def test_employer_match_scores_salary_with_db_salary_keys():
+    # Previously scored 0.0 when controller sent salary_min/salary_max instead of salary_offer_*/salary_expectation_*
+    response = client.post(
+        "/match/employer",
+        json={
+            "desired_profile": {
+                "location": "Addis Ababa",
+                "salary_min": 20000,
+                "salary_max": 40000,
+            },
+            "candidates": [
+                {
+                    "id": 1,
+                    "user_id": "employee-user-1",
+                    "name": "Alem",
+                    "location": "Addis Ababa",
+                    "salary_min": 22000,
+                    "salary_max": 35000,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["matches"]) == 1
+    assert payload["matches"][0]["breakdown"]["salary"] == 20.0
+    assert payload["matches"][0]["score"] == 45.0
     assert payload["matches"][0]["candidateId"] == "employee-user-1"
     assert "jobId" not in payload["matches"][0]
 
@@ -86,3 +116,33 @@ def test_employee_match_endpoint_returns_matches():
     assert "matches" in payload
     assert len(payload["matches"]) >= 1
     assert payload["matches"][0]["score"] == 100.0
+
+
+def test_employer_match_scores_salary_with_db_salary_keys():
+    # Previously scored 0.0 when controller sent salary_min/salary_max instead of salary_offer_*/salary_expectation_*
+    response = client.post(
+        "/match/employer",
+        json={
+            "desired_profile": {
+                "location": "Addis Ababa",
+                "salary_min": 20000,
+                "salary_max": 40000,
+            },
+            "candidates": [
+                {
+                    "id": 1,
+                    "user_id": "employee-user-1",
+                    "name": "Alem",
+                    "location": "Addis Ababa",
+                    "salary_min": 22000,
+                    "salary_max": 35000,
+                }
+            ],
+        },
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert len(payload["matches"]) == 1
+    assert payload["matches"][0]["breakdown"]["salary"] == 20.0
+    assert payload["matches"][0]["score"] == 45.0

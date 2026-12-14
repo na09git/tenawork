@@ -89,9 +89,10 @@ const getJobApplicants = catchAsync(async (req, res, next) => {
     id: row.id,
     jobId: row.job_id,
     professionalId: row.professional_id,
-    name: row.applicant_email
-      ? row.applicant_email.split("@")[0]
-      : "Professional",
+    name:
+      row.applicant_name && String(row.applicant_name).trim()
+        ? String(row.applicant_name).trim()
+        : "Professional",
     email: row.applicant_email,
     work_type: row.applicant_work_type || null,
     location: row.applicant_location || null,

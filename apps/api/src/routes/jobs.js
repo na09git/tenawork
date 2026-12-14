@@ -7,11 +7,16 @@ const {
   updateJob,
   deleteJob,
   getMyJobs,
+  getMyJobById,
   getAvailableCities,
 } = require("../controllers/jobController");
 const { getJobApplicants } = require("../controllers/applicationController");
 const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate");
+const {
+  HEALTH_PRIORITIES,
+  matchesCaseInsensitive,
+} = require("../constants/healthPriorities");
 
 const WORK_TYPES = ["Full-time", "Part-time", "Contract"];
 const WORK_MODES = ["On-site", "Hybrid", "Remote"];
@@ -21,19 +26,6 @@ const INSTITUTION_TYPES = [
   "Clinic",
   "Health Center",
 ];
-const HEALTH_PRIORITIES = [
-  "Primary Care",
-  "Critical Care",
-  "Mental Health",
-  "Maternal Health",
-  "Infectious Diseases",
-  "Surgery",
-  "Pediatrics",
-  "Specialty Care",
-];
-
-const matchesCaseInsensitive = (list, value) =>
-  list.some((opt) => opt.toLowerCase() === String(value ?? "").trim().toLowerCase());
 
 const createJobRules = [
   body("title").trim().notEmpty().withMessage("Job title is required"),
@@ -106,8 +98,9 @@ const router = express.Router();
 router.get("/", getJobs);
 router.get("/cities", getAvailableCities);
 // Protected routes (EMPLOYER only)
-// Placed BEFORE /:id so "/my-jobs" isn't mistaken for an :id
+// Placed BEFORE /:id so "/my-jobs" and "/my-jobs/:id" aren't mistaken for an :id
 router.get("/my-jobs", requireAuth, authorize("EMPLOYER"), getMyJobs);
+router.get("/my-jobs/:id", requireAuth, authorize("EMPLOYER"), getMyJobById);
 
 // Public single job route
 router.get("/:id", getJobById);

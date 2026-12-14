@@ -19,6 +19,13 @@ import SavedJobsPage from "@/features/professional/pages/SavedJobsPage.jsx";
 import ApplicationsPage from "@/features/professional/pages/ApplicationsPage.jsx";
 import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
 import ProProfile from "@/features/professional/pages/Profile";
+import EmployerLayout from "@/features/employer/components/EmployerLayout.jsx";
+import EmployerDashboardPage from "@/features/employer/pages/EmployerDashboardPage.jsx";
+import ActiveJobsPage from "@/features/employer/pages/ActiveJobsPage.jsx";
+import PostJobPage from "@/features/employer/pages/PostJobPage.jsx";
+import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
+import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
+import CandidateProfilePage from "@/features/employer/pages/CandidateProfilePage.jsx";
 function RedirectProJobs() {
   const { search } = useLocation();
   return <Navigate to={`/jobs${search}`} replace />;
@@ -72,6 +79,25 @@ export const router = createBrowserRouter([
           { path: "applications", element: <ApplicationsPage /> },
           { path: "messages", element: comingSoon("Messages") },
           { path: "preferences", element: <PreferenceWizardPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
+    children: [
+      {
+        path: "/employer",
+        element: <EmployerLayout />,
+        children: [
+          { index: true, element: <Navigate to="dashboard" replace /> },
+          { path: "dashboard", element: <EmployerDashboardPage /> },
+          { path: "jobs", element: <ActiveJobsPage /> },
+          { path: "jobs/new", element: <PostJobPage /> },
+          { path: "jobs/:id/edit", element: <EditJobPage /> },
+          { path: "matches", element: <CandidateMatchingPage /> },
+          { path: "candidates/:id", element: <CandidateProfilePage /> },
+          { path: "messages", element: comingSoon("Messages") },
         ],
       },
     ],

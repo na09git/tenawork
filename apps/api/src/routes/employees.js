@@ -7,6 +7,10 @@ const {
   updateProfile,
 } = require("../controllers/employeeController");
 const { normalizeProfilePayload } = require("../repositories/employeeProfile.repository");
+const {
+  HEALTH_PRIORITIES,
+  matchesCaseInsensitive,
+} = require("../constants/healthPriorities");
 const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate");
 
@@ -87,7 +91,13 @@ const validateProfileRules = [
   body("healthPriorities")
     .optional({ values: "null" })
     .isArray()
-    .withMessage("Care priorities must be a list"),
+    .withMessage("Care priorities must be a list")
+    .custom((arr) =>
+      arr.every((item) => matchesCaseInsensitive(HEALTH_PRIORITIES, item)),
+    )
+    .withMessage(
+      `Care priorities values must be from: ${HEALTH_PRIORITIES.join(", ")}`,
+    ),
   body("freeText")
     .optional({ values: "null" })
     .isString()
