@@ -30,6 +30,11 @@ export async function getMyJobs(params = {}) {
   };
 }
 
+// 4b. Employer: Get a single owned job by ID (including draft/inactive jobs)
+export async function getMyJobById(id) {
+  return responseData(await api.get(`${JOBS_ENDPOINT}/my-jobs/${id}`));
+}
+
 // 5. Employer: Get all applicants for a specific job
 export async function getJobApplicants(jobId, params = {}) {
   return responseData(
@@ -65,6 +70,7 @@ const jobService = {
   getJob,
   getJobById: getJob, // alias
   getMyJobs,
+  getMyJobById,
   getJobApplicants,
   createJob,
   updateJob,

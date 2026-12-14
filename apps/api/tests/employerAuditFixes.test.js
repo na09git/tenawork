@@ -263,3 +263,42 @@ test("GET /jobs/my-jobs/:id and /employers/me/jobs/:id return owned inactive job
     Job.findActiveById = origFindActiveById;
   }
 });
+
+test("GET /jobs/my-jobs filters by status=open (default), closed, and all", async () => {
+  const prevQuery = mockDbQuery;
+  const capturedSql = [];
+
+  mockDbQuery = async (sql) => {
+    capturedSql.push(sql);
+    if (sql.includes("COUNT(*)::int AS total")) {
+      return { rows: [{ total: 0 }] };
+    }
+    return { rows: [] };
+  };
+
+  try {
+    const token = makeToken("emp-1", "EMPLOYER");
+
+    await fetch(`${baseUrl}/jobs/my-jobs`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.ok(capturedSql.some((q) => q.includes("j.is_active = true")));
+
+    capturedSql.length = 0;
+    await fetch(`${baseUrl}/jobs/my-jobs?status=closed`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.ok(capturedSql.some((q) => q.includes("j.is_active = false")));
+
+    capturedSql.length = 0;
+    await fetch(`${baseUrl}/jobs/my-jobs?status=all`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(
+      capturedSql.some((q) => q.includes("j.is_active =")),
+      false,
+    );
+  } finally {
+    mockDbQuery = prevQuery;
+  }
+});

@@ -232,13 +232,27 @@ const findAllActive = async ({
   };
 };
 
+const EMPLOYER_STATUS_FILTERS = {
+  open: "j.is_active = true",
+  closed: "j.is_active = false",
+};
+
 const findActiveByEmployer = async (
   employerId,
-  { page = 1, limit = 10 } = {},
+  { page = 1, limit = 10, status = "open" } = {},
 ) => {
   const safePage = Math.max(1, parseInt(page, 10) || 1);
   const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 10));
   const offset = (safePage - 1) * safeLimit;
+  const normalizedStatus = String(status || "open").toLowerCase();
+  const statusClause =
+    normalizedStatus === "all"
+      ? null
+      : EMPLOYER_STATUS_FILTERS[normalizedStatus] || EMPLOYER_STATUS_FILTERS.open;
+
+  const whereSql = statusClause
+    ? `j.employer_id = $1 AND ${statusClause}`
+    : `j.employer_id = $1`;
 
   const [dataRes, countRes] = await Promise.all([
     query(
@@ -246,7 +260,7 @@ const findActiveByEmployer = async (
               COUNT(a.id)::int AS applicant_count
        FROM jobs j
        LEFT JOIN applications a ON a.job_id = j.id
-       WHERE j.employer_id = $1 AND j.is_active = true
+       WHERE ${whereSql}
        GROUP BY j.id
        ORDER BY j.created_at DESC
        LIMIT $2 OFFSET $3`,
@@ -254,8 +268,8 @@ const findActiveByEmployer = async (
     ),
     query(
       `SELECT COUNT(*)::int AS total
-       FROM jobs
-       WHERE employer_id = $1 AND is_active = true`,
+       FROM jobs j
+       WHERE ${whereSql}`,
       [employerId],
     ),
   ]);
