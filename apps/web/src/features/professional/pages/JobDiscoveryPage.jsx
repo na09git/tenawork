@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Search,
   SlidersHorizontal,
+  ArrowUpDown,
   X,
 } from "lucide-react";
 import EmptyState from "@/components/shared/EmptyState";
@@ -18,6 +19,7 @@ import { getAvailableCities, listJobs } from "@/services/jobService";
 import { useAuthStore } from "@/store/useAuthStore";
 import { buildAuthRedirectPath } from "@/utils/safeRedirect";
 import JobMatchCard from "../components/JobMatchCard";
+import SortMenu from "../components/SortMenu";
 import {
   DEFAULT_CITY_OPTIONS,
   WORK_MODE_OPTIONS,
@@ -61,8 +63,9 @@ function FilterSection({ title, defaultOpen = true, children }) {
       >
         {title}
         <ChevronDown
-          className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${open ? "rotate-180" : ""
-            }`}
+          className={`h-4 w-4 text-slate-500 transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
         />
       </button>
 
@@ -94,10 +97,11 @@ function RadioGroup({ name, value, allLabel, options, onChange, scroll }) {
         return (
           <label
             key={opt.value || "all"}
-            className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${checked
+            className={`flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors ${
+              checked
                 ? "bg-teal-50 font-medium text-teal-800"
                 : "text-slate-700 hover:bg-slate-50"
-              }`}
+            }`}
           >
             <input
               type="radio"
@@ -122,7 +126,8 @@ function Chip({ children, onRemove, removeLabel }) {
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0.9, opacity: 0 }}
       transition={{ duration: 0.18, ease: EASE }}
-      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white py-1 pl-3 pr-1.5 text-xs font-medium text-slate-700">
+      className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white py-1 pl-3 pr-1.5 text-xs font-medium text-slate-700"
+    >
       {children}
       <button
         type="button"
@@ -215,7 +220,7 @@ export default function JobDiscoveryPage() {
           setCities(list);
         }
       })
-      .catch(() => { });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -296,7 +301,8 @@ export default function JobDiscoveryPage() {
 
   const activeFilterCount = [city, workType, workMode].filter(Boolean).length;
   const hasKeyword = Boolean(keyword.trim());
-  const hasActiveFilters = hasKeyword || activeFilterCount > 0 || sort !== "newest";
+  const hasActiveFilters =
+    hasKeyword || activeFilterCount > 0 || sort !== "newest";
 
   const { jobs, pagination, loading, error } = jobsState;
   const totalCount = pagination?.total ?? jobs.length;
@@ -308,7 +314,8 @@ export default function JobDiscoveryPage() {
 
   async function handleToggleSave(targetJob) {
     if (isVisitor) {
-      const hasSignedIn = localStorage.getItem("tenawork.hasSignedIn") === "true";
+      const hasSignedIn =
+        localStorage.getItem("tenawork.hasSignedIn") === "true";
       navigate(buildAuthRedirectPath({ hasSignedIn, returnTo: currentUrl }));
       return;
     }
@@ -393,8 +400,9 @@ export default function JobDiscoveryPage() {
           transition={{ duration: 0.35, delay: 0.08, ease: EASE }}
           id="jobs-filter-panel"
           aria-label="Job filters"
-          className={`rounded-lg border border-slate-200 bg-white lg:sticky lg:top-20 ${filtersOpen ? "block" : "hidden lg:block"
-            }`}
+          className={`rounded-lg border border-slate-200 bg-white lg:sticky lg:top-20 ${
+            filtersOpen ? "block" : "hidden lg:block"
+          }`}
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
             <h2 className="text-sm font-semibold text-slate-900">Filters</h2>
@@ -460,23 +468,11 @@ export default function JobDiscoveryPage() {
               )}
             </p>
 
-            <div className="flex items-center gap-2">
-              <label htmlFor="jobs-sort" className="text-sm text-slate-600">
-                Sort by
-              </label>
-              <select
-                id="jobs-sort"
-                value={sort}
-                onChange={(e) => updateFilters({ sort: e.target.value })}
-                className="h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/25"
-              >
-                {SORT_OPTIONS.map(({ value, label }) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SortMenu
+              value={sort}
+              options={SORT_OPTIONS}
+              onChange={(value) => updateFilters({ sort: value })}
+            />
           </div>
 
           <AnimatePresence initial={false}>
@@ -616,9 +612,9 @@ export default function JobDiscoveryPage() {
                           bookmarkDisabled={
                             isEmployee
                               ? !savedJobsHook.canToggle ||
-                              Boolean(
-                                savedJobsHook.pendingIds[String(job.id)],
-                              )
+                                Boolean(
+                                  savedJobsHook.pendingIds[String(job.id)],
+                                )
                               : false
                           }
                           statusBadge={

@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import {
-  ArrowUpRight,
   Banknote,
   Bookmark,
   Briefcase,
@@ -48,6 +47,8 @@ export default function JobMatchCard({
 }) {
   const jobId = job.id ?? job.job_id;
   const isInactive = job.is_active === false;
+  const isClickable = Boolean(jobId) && !isInactive;
+  const canToggle = typeof onToggleSave === "function";
   const companyName = job.company_name || "Healthcare employer";
   const companyLogo = job.company_logo || job.logo_url || job.logo;
   const location = job.city || job.location || "Location not specified";
@@ -59,31 +60,65 @@ export default function JobMatchCard({
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-xl border p-5 transition-colors duration-300 ease-out sm:p-6 ${isInactive
+      className={`group relative overflow-hidden rounded-xl border p-5 transition duration-300 ease-out sm:p-6 ${
+        isInactive
           ? "border-slate-200 bg-slate-50 opacity-85"
           : "border-[#DCEAE8] bg-white hover:border-[#18A999]/60 hover:bg-[#EBF7F5]"
-        }`}
+      } ${isClickable ? "cursor-pointer focus-within:ring-2 focus-within:ring-[#18A999]" : ""}`}
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        {/* Left + Center: Organization Avatar + Opportunity Details */}
-        <div className="flex min-w-0 flex-1 items-start gap-4">
-          {/* Organization Logo / Monogram Avatar */}
-          <div className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DCEAE8] bg-white text-[#142D4E]">
-            {companyLogo ? (
-              <img
-                src={companyLogo}
-                alt={`${companyName} logo`}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="text-sm font-extrabold tracking-tight text-[#0F6E64]">
-                {getCompanyInitials(companyName)}
-              </span>
-            )}
-          </div>
+      {/* Bookmark / Remove: z-10 keeps it above the full-card link */}
+      {canToggle &&
+        (isInactive ? (
+          <button
+            type="button"
+            disabled={bookmarkDisabled}
+            onClick={() => onToggleSave(job)}
+            aria-label="Remove inactive saved job"
+            className="absolute right-4 top-4 z-10 inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:pointer-events-none disabled:opacity-50"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Remove
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={bookmarkDisabled}
+            onClick={() => onToggleSave(job)}
+            aria-pressed={Boolean(isSaved)}
+            aria-label={isSaved ? "Remove from saved jobs" : "Save job"}
+            title={isSaved ? "Saved" : "Save opportunity"}
+            className={`absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg border bg-white transition-all duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${
+              isSaved
+                ? "border-[#18A999] text-[#0F6E64]"
+                : "border-[#DCEAE8] text-slate-500 hover:border-[#18A999] hover:text-[#0F766E]"
+            }`}
+          >
+            <Bookmark
+              className="h-4 w-4"
+              fill={isSaved ? "currentColor" : "none"}
+            />
+          </button>
+        ))}
 
-          {/* Main Opportunity Metadata */}
-          <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 items-start gap-4">
+        {/* Organization logo or initials */}
+        <div className="flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#DCEAE8] bg-white text-[#142D4E]">
+          {companyLogo ? (
+            <img
+              src={companyLogo}
+              alt={`${companyName} logo`}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-sm font-extrabold tracking-tight text-[#0F6E64]">
+              {getCompanyInitials(companyName)}
+            </span>
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          {/* Right padding keeps the top lines clear of the button */}
+          <div className={canToggle ? (isInactive ? "pr-24" : "pr-11") : ""}>
             {(badge || statusBadge || isInactive) && (
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 {badge}
@@ -96,20 +131,20 @@ export default function JobMatchCard({
               </div>
             )}
 
-            {/* Job Title */}
-            {jobId && !isInactive ? (
-              <Link
-                to={`/jobs/${jobId}`}
-                state={linkState}
-                className="block text-base font-extrabold leading-snug text-[#142D4E] transition-colors duration-300 group-hover:text-[#0F766E] sm:text-lg"
-              >
-                {job.title}
-              </Link>
-            ) : (
-              <h3 className="text-base font-extrabold leading-snug text-[#142D4E] sm:text-lg">
-                {job.title}
-              </h3>
-            )}
+            <h3 className="text-base font-extrabold leading-snug text-[#142D4E] sm:text-lg">
+              {isClickable ? (
+                // The ::after layer stretches this link over the whole card
+                <Link
+                  to={`/jobs/${jobId}`}
+                  state={linkState}
+                  className="transition-colors duration-300 after:absolute after:inset-0 focus:outline-none group-hover:text-[#0F766E]"
+                >
+                  {job.title}
+                </Link>
+              ) : (
+                job.title
+              )}
+            </h3>
 
             {/* Employer, location, posted date */}
             <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-slate-600 sm:text-sm">
@@ -139,95 +174,42 @@ export default function JobMatchCard({
                 </>
               )}
             </div>
+          </div>
 
-            {summary && (
-              <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                {summary}
-              </p>
-            )}
+          {summary && (
+            <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {summary}
+            </p>
+          )}
 
-            {rationale && (
-              <div className="mt-2.5 rounded-lg border border-[#18A999]/25 bg-white px-3 py-2 text-xs text-[#142D4E]">
-                {rationale}
-              </div>
-            )}
-
-            {/* Tags */}
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              {workType && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#18A999]/30 bg-[#EBF7F5] px-3 py-1 text-xs font-bold text-[#0F6E64] transition-colors duration-300 group-hover:bg-white">
-                  <Briefcase className="h-3 w-3" />
-                  {workType}
-                </span>
-              )}
-
-              {workMode && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#142D4E]/15 bg-[#142D4E]/[0.05] px-3 py-1 text-xs font-bold text-[#142D4E] transition-colors duration-300 group-hover:bg-white">
-                  <Laptop className="h-3 w-3 text-[#0F766E]" />
-                  {workMode}
-                </span>
-              )}
-
-              {salary && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-                  <Banknote className="h-3.5 w-3.5 text-amber-600" />
-                  {salary}
-                </span>
-              )}
+          {rationale && (
+            <div className="mt-2.5 rounded-lg border border-[#18A999]/25 bg-white px-3 py-2 text-xs text-[#142D4E]">
+              {rationale}
             </div>
+          )}
+
+          {/* Tags */}
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            {workType && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#18A999]/30 bg-[#EBF7F5] px-3 py-1 text-xs font-bold text-[#0F6E64] transition-colors duration-300 group-hover:bg-white">
+                <Briefcase className="h-3 w-3" />
+                {workType}
+              </span>
+            )}
+            {workMode && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#142D4E]/15 bg-[#142D4E]/[0.05] px-3 py-1 text-xs font-bold text-[#142D4E] transition-colors duration-300 group-hover:bg-white">
+                <Laptop className="h-3 w-3 text-[#0F766E]" />
+                {workMode}
+              </span>
+            )}
+            {salary && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200/80 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                <Banknote className="h-3.5 w-3.5 text-amber-600" />
+                {salary}
+              </span>
+            )}
           </div>
         </div>
-
-        {/* Right Column: Bookmark / Remove + View Job */}
-        {(jobId || typeof onToggleSave === "function") && (
-          <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-[#E7EFF7] pt-3 sm:flex-col sm:items-end sm:justify-between sm:self-stretch sm:border-t-0 sm:pt-0">
-            {typeof onToggleSave === "function" ? (
-              isInactive ? (
-                <button
-                  type="button"
-                  disabled={bookmarkDisabled}
-                  onClick={() => onToggleSave(job)}
-                  aria-label="Remove inactive saved job"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:pointer-events-none disabled:opacity-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={bookmarkDisabled}
-                  onClick={() => onToggleSave(job)}
-                  aria-pressed={Boolean(isSaved)}
-                  aria-label={isSaved ? "Remove from saved jobs" : "Save job"}
-                  title={isSaved ? "Saved" : "Save opportunity"}
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-all duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-40 ${isSaved
-                      ? "border-[#18A999] bg-white text-[#0F6E64]"
-                      : "border-[#DCEAE8] bg-white text-slate-500 hover:border-[#18A999] hover:text-[#0F766E]"
-                    }`}
-                >
-                  <Bookmark
-                    className="h-4 w-4"
-                    fill={isSaved ? "currentColor" : "none"}
-                  />
-                </button>
-              )
-            ) : (
-              <span className="hidden sm:block" />
-            )}
-
-            {jobId && !isInactive && (
-              <Link
-                to={`/jobs/${jobId}`}
-                state={linkState}
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#142D4E] px-4 text-xs font-extrabold text-white transition-all duration-150 hover:bg-[#18A999] active:scale-[0.98] sm:mt-auto sm:text-sm"
-              >
-                View job
-                <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-              </Link>
-            )}
-          </div>
-        )}
       </div>
     </article>
   );

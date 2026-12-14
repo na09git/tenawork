@@ -42,12 +42,12 @@ export const router = createBrowserRouter([
   },
   {
     element: <PublicLayout showFooter={false} />,
-    children: [{ path: "/jobs", element: <JobDiscoveryPage /> }],
+    children: [
+      { path: "/jobs", element: <JobDiscoveryPage /> },
+      { path: "/jobs/:id", element: <JobDetailsPage /> },
+    ],
   },
-  {
-    element: <PublicLayout />,
-    children: [{ path: "/jobs/:id", element: <JobDetailsPage /> }],
-  },
+
   { path: "/pro/jobs", element: <RedirectProJobs /> },
   { path: "/pro/jobs/:id", element: <RedirectProJobDetails /> },
   {

@@ -91,7 +91,7 @@ export default function PublicNavbar() {
               {isEmployee && (
                 <Link
                   to="/pro/dashboard"
-                  className="rounded-lg bg-[#142D4E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
+                  className="rounded-lg bg-[#18a999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#0F766E]"
                 >
                   Dashboard
                 </Link>
