@@ -1,5 +1,15 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, MessageSquare, Plus, Sparkle } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Briefcase,
+  Building2,
+  MessageSquare,
+  Plus,
+  Sparkle,
+} from "lucide-react";
 import EmptyState from "@/components/shared/EmptyState.jsx";
 import ErrorBanner from "@/components/shared/ErrorBanner.jsx";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton.jsx";
@@ -9,28 +19,40 @@ import RecruitmentStats from "../components/RecruitmentStats.jsx";
 import useCandidateMatches from "../hooks/useCandidateMatches";
 import useEmployerDashboard from "../hooks/useEmployerDashboard";
 
+const EASE_OUT_EXPO = [0.16, 1, 0.3, 1];
+
 const QUICK_ACTIONS = [
   {
     label: "Create a job posting",
+    description: "Publish an open role and set AI matching criteria",
     to: "/employer/jobs/new",
     icon: Plus,
   },
   {
     label: "Open AI matching",
+    description: "Review ranked clinicians scored for your open roles",
     to: "/employer/matches",
     icon: Sparkle,
   },
   {
     label: "Check messages",
+    description: "Respond to shortlisted candidates and inquiries",
     to: "/employer/messages",
     icon: MessageSquare,
   },
 ];
 
+function getInitials(name) {
+  if (!name) return "CN";
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 function formatCandidateSubtitle(candidate) {
   const expText =
     candidate.yearsExperience !== null &&
-    candidate.yearsExperience !== undefined
+      candidate.yearsExperience !== undefined
       ? `${candidate.yearsExperience} ${candidate.yearsExperience === 1 ? "year" : "years"}`
       : null;
 
@@ -118,8 +140,9 @@ export default function EmployerDashboardPage() {
           action={
             <Link
               to="/employer/jobs/new"
-              className="inline-flex items-center rounded-lg bg-[#142D4E] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0F766E]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18A999] px-4 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-[#0F8F82]"
             >
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Post a job
             </Link>
           }
@@ -128,9 +151,20 @@ export default function EmployerDashboardPage() {
     }
 
     return (
-      <ul className="mt-3 divide-y divide-[#E7EFF7]">
-        {visibleJobs.map((job) => (
-          <ActiveJobRow key={job.id} job={job} />
+      <ul className="mt-4 divide-y divide-[#E7EFF7]">
+        {visibleJobs.map((job, index) => (
+          <motion.div
+            key={job.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              duration: 0.3,
+              delay: index * 0.05,
+              ease: EASE_OUT_EXPO,
+            }}
+          >
+            <ActiveJobRow job={job} />
+          </motion.div>
         ))}
       </ul>
     );
@@ -164,163 +198,290 @@ export default function EmployerDashboardPage() {
     }
 
     return (
-      <div className="mt-3 space-y-4">
+      <div className="mt-4 space-y-4">
         <ul className="divide-y divide-[#E7EFF7]">
-          {highlightedCandidates.map((candidate) => (
-            <li
-              key={candidate.id}
-              className="flex items-start justify-between gap-3 py-3.5 first:pt-1 last:pb-0"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#142D4E]">
-                  {candidate.name}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-slate-500">
-                  {formatCandidateSubtitle(candidate)}
-                </p>
-              </div>
-              {candidate.score !== null && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[#DDF5F0] px-2.5 py-1 text-xs font-bold text-[#0F6E64]">
-                  <Sparkle className="h-3 w-3" aria-hidden="true" />
-                  {candidate.score}% match
-                </span>
-              )}
-            </li>
-          ))}
+          {highlightedCandidates.map((candidate, index) => {
+            const profileId =
+              candidate.userId || candidate.candidateId || candidate.id;
+            const linkState = {
+              matchContext: {
+                score: candidate.score,
+                matchReasons: candidate.matchReasons,
+              },
+              from: "/employer/dashboard",
+            };
+
+            return (
+              <motion.li
+                key={candidate.id}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{
+                  duration: 0.3,
+                  delay: index * 0.06,
+                  ease: EASE_OUT_EXPO,
+                }}
+                className="group flex items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-0"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#18A999]/25 bg-[#DDF5F0]/70 text-xs font-extrabold text-[#0F6E64]">
+                    {getInitials(candidate.name)}
+                  </div>
+                  <div className="min-w-0">
+                    <Link
+                      to={`/employer/candidates/${profileId}`}
+                      state={linkState}
+                      className="block truncate text-sm font-bold text-[#142D4E] transition-colors hover:underline group-hover:text-[#0F766E]"
+                    >
+                      {candidate.name}
+                    </Link>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">
+                      {formatCandidateSubtitle(candidate)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {candidate.score !== null && (
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#18A999]/30 bg-[#DDF5F0] px-2.5 py-1 text-xs font-bold text-[#0F6E64]">
+                      <Sparkle
+                        className="h-3 w-3 text-[#0F766E]"
+                        aria-hidden="true"
+                      />
+                      {candidate.score}%
+                    </span>
+                  )}
+                  <Link
+                    to={`/employer/candidates/${profileId}`}
+                    state={linkState}
+                    className="rounded-lg border border-[#E7EFF7] bg-white px-2.5 py-1 text-xs font-bold text-[#0F766E] transition hover:border-[#18A999]"
+                  >
+                    View
+                  </Link>
+                </div>
+              </motion.li>
+            );
+          })}
         </ul>
 
         <Link
           to={`/employer/matches?jobId=${encodeURIComponent(latestJob.id)}`}
-          className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E7EFF7] bg-white px-4 text-sm font-bold text-[#142D4E] transition hover:border-[#18A999]"
+          className="group inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#E7EFF7] bg-[#F5F8FC]/60 px-4 text-sm font-bold text-[#142D4E] transition hover:border-[#18A999] hover:bg-[#DDF5F0]/40 hover:text-[#0F6E64]"
         >
           View ranked candidates
+          <ArrowUpRight
+            className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            aria-hidden="true"
+          />
         </Link>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header / Greeting */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-            {institutionName}
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[#142D4E] sm:text-3xl">
-            Recruitment overview
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Track open roles, matched candidates and recruiting activity.
-          </p>
+    <MotionConfig reducedMotion="user">
+      <div className="space-y-6 pb-8">
+        {/* Elevated Workspace Header */}
+        <motion.header
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, ease: EASE_OUT_EXPO }}
+          className="flex flex-col gap-4 rounded-2xl border border-[#E7EFF7] bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-7"
+        >
+          <div className="min-w-0">
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#DDF5F0]/70 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#0F766E]">
+              <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="truncate">{institutionName}</span>
+            </div>
+            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight text-[#142D4E] sm:text-3xl">
+              overview
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Track open roles, matched candidates, and recruiting activity.
+            </p>
+          </div>
+
+          <motion.div whileTap={{ scale: 0.98 }} className="shrink-0">
+            <Link
+              to="/employer/jobs/new"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#18A999] px-5 text-sm font-bold text-white shadow-xs transition hover:bg-[#0F8F82] hover:shadow-md sm:w-auto"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Post a job
+            </Link>
+          </motion.div>
+        </motion.header>
+
+        {/* KPI Metrics */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.36, delay: 0.06, ease: EASE_OUT_EXPO }}
+        >
+          {renderStats()}
+        </motion.div>
+
+        {/* Middle Row: Active Jobs + AI Candidate Highlights */}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.12, ease: EASE_OUT_EXPO }}
+            aria-labelledby="employer-active-jobs-heading"
+            className="rounded-2xl border border-[#E7EFF7] bg-white p-5 shadow-xs sm:p-6"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#E7EFF7] pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#DDF5F0] text-[#0F766E]">
+                  <Briefcase className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <h2
+                  id="employer-active-jobs-heading"
+                  className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+                >
+                  Active jobs
+                </h2>
+              </div>
+              <Link
+                to="/employer/jobs"
+                className="group inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] transition hover:text-[#142D4E] sm:text-sm"
+              >
+                View all
+                <ArrowRight
+                  className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
+            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={jobsLoading ? "loading" : jobsError ? "error" : "loaded"}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                {renderActiveJobs()}
+              </motion.div>
+            </AnimatePresence>
+          </motion.section>
+
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.16, ease: EASE_OUT_EXPO }}
+            aria-labelledby="employer-highlights-heading"
+            className="rounded-2xl border border-[#E7EFF7] bg-white p-5 shadow-xs sm:p-6"
+          >
+            <div className="flex items-start gap-2.5 border-b border-[#E7EFF7] pb-4">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DDF5F0] text-[#0F766E]">
+                <Sparkle className="h-4 w-4 text-[#18A999]" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="employer-highlights-heading"
+                  className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+                >
+                  AI candidate highlights
+                </h2>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {latestJob
+                    ? `Top recommendations for ${latestJob.title}`
+                    : "Post an active role to view AI recommendations."}
+                </p>
+              </div>
+            </div>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={
+                  jobsLoading || matchesLoading
+                    ? "loading"
+                    : matchesError
+                      ? "error"
+                      : latestJob?.id || "empty"
+                }
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                {renderCandidateHighlights()}
+              </motion.div>
+            </AnimatePresence>
+          </motion.section>
         </div>
 
-        <Link
-          to="/employer/jobs/new"
-          className="inline-flex h-11 w-full shrink-0 items-center justify-center rounded-lg bg-[#142D4E] px-5 text-sm font-bold text-white transition hover:bg-[#0F766E] sm:w-auto"
-        >
-          Post a job
-        </Link>
-      </header>
-
-      {/* KPI Metrics */}
-      {renderStats()}
-
-      {/* Middle Row: Active Jobs + AI Candidate Highlights */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section
-          aria-labelledby="employer-active-jobs-heading"
-          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id="employer-active-jobs-heading"
-              className="text-base font-extrabold text-[#142D4E] sm:text-lg"
-            >
-              Active jobs
-            </h2>
-            <Link
-              to="/employer/jobs"
-              className="text-xs font-bold text-[#0F766E] hover:underline sm:text-sm"
-            >
-              View all
-            </Link>
-          </div>
-          {renderActiveJobs()}
-        </section>
-
-        <section
-          aria-labelledby="employer-highlights-heading"
-          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
-        >
-          <h2
-            id="employer-highlights-heading"
-            className="flex items-center gap-2 text-base font-extrabold text-[#142D4E] sm:text-lg"
+        {/* Bottom Row: Activity Feed + Quick Actions */}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.2, ease: EASE_OUT_EXPO }}
+            aria-labelledby="employer-activity-heading"
+            className="rounded-2xl border border-[#E7EFF7] bg-white p-5 shadow-xs sm:p-6"
           >
-            <Sparkle className="h-4 w-4 text-[#18A999]" aria-hidden="true" />
-            AI candidate highlights
-          </h2>
-          <p className="mt-1 text-xs text-slate-500">
-            {latestJob
-              ? `Top recommendations for ${latestJob.title}`
-              : "Post an active role to view AI recommendations."}
-          </p>
-          {renderCandidateHighlights()}
-        </section>
-      </div>
+            <div className="mb-4 flex items-center gap-2.5 border-b border-[#E7EFF7] pb-4">
+              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F5F8FC] text-[#142D4E]">
+                <Activity className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+              </div>
+              <h2
+                id="employer-activity-heading"
+                className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+              >
+                Activity feed
+              </h2>
+            </div>
+            <EmptyState
+              title="Not available yet"
+              message="Recent application and shortlist updates will appear here once activity tracking is enabled."
+            />
+          </motion.section>
 
-      {/* Bottom Row: Activity Feed (Empty) + Quick Actions */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section
-          aria-labelledby="employer-activity-heading"
-          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
-        >
-          <h2
-            id="employer-activity-heading"
-            className="mb-3 text-base font-extrabold text-[#142D4E] sm:text-lg"
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.38, delay: 0.24, ease: EASE_OUT_EXPO }}
+            aria-labelledby="employer-quick-actions-heading"
+            className="rounded-2xl border border-[#E7EFF7] bg-white p-5 shadow-xs sm:p-6"
           >
-            Activity feed
-          </h2>
-          <EmptyState
-            title="Not available yet"
-            message="Recent application and shortlist updates will appear here once activity tracking is enabled."
-          />
-        </section>
-
-        <section
-          aria-labelledby="employer-quick-actions-heading"
-          className="rounded-xl border border-[#E7EFF7] bg-white p-5 sm:p-6"
-        >
-          <h2
-            id="employer-quick-actions-heading"
-            className="text-base font-extrabold text-[#142D4E] sm:text-lg"
-          >
-            Quick actions
-          </h2>
-          <ul className="mt-3 divide-y divide-[#E7EFF7]">
-            {QUICK_ACTIONS.map(({ label, to, icon: Icon }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  className="flex items-center justify-between gap-3 py-3.5 text-sm font-bold text-[#142D4E] transition hover:text-[#0F766E] first:pt-1 last:pb-0"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon
-                      className="h-4 w-4 text-[#0F766E]"
+            <div className="border-b border-[#E7EFF7] pb-4">
+              <h2
+                id="employer-quick-actions-heading"
+                className="text-base font-extrabold text-[#142D4E] sm:text-lg"
+              >
+                Quick actions
+              </h2>
+            </div>
+            <ul className="mt-4 space-y-2.5">
+              {QUICK_ACTIONS.map(({ label, description, to, icon: Icon }) => (
+                <li key={to}>
+                  <Link
+                    to={to}
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-[#E7EFF7] bg-[#F5F8FC]/50 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#18A999]/60 hover:bg-[#EBF7F5]/60 hover:shadow-2xs"
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F766E] shadow-2xs ring-1 ring-inset ring-[#E7EFF7] transition-colors group-hover:bg-[#18A999] group-hover:text-white group-hover:ring-[#18A999]">
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-bold text-[#142D4E] group-hover:text-[#0F6E64]">
+                          {label}
+                        </span>
+                        <span className="block truncate text-xs text-slate-500">
+                          {description}
+                        </span>
+                      </span>
+                    </span>
+                    <ArrowRight
+                      className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-[#0F766E]"
                       aria-hidden="true"
                     />
-                    {label}
-                  </span>
-                  <ArrowRight
-                    className="h-4 w-4 text-slate-400"
-                    aria-hidden="true"
-                  />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </motion.section>
+        </div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }

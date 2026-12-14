@@ -84,7 +84,16 @@ const findAllByUser = async (userId, role) => {
       c.last_message_at,
       c.created_at,
       ou.id AS other_id,
+      ou.full_name AS other_full_name,
+      ou.role AS other_role,
       ou.email AS other_email,
+      EXISTS (
+        SELECT 1
+        FROM applications a
+        JOIN jobs aj ON aj.id = a.job_id
+        WHERE aj.employer_id = c.employer_id
+          AND a.professional_id = c.candidate_id
+      ) AS candidate_has_applied,
       j.title AS job_title,
       lm.body AS last_message_body,
       lm.sender_role AS last_message_role,
@@ -116,7 +125,7 @@ const findAllByUser = async (userId, role) => {
 const findMessagesPaginated = async (conversationId, { limit, offset }) => {
   const [msgRes, countRes] = await Promise.all([
     query(
-      `SELECT m.*, u.email AS sender_email
+      `SELECT m.*, u.full_name AS sender_full_name, u.email AS sender_email
        FROM messages m
        JOIN users u ON u.id = m.sender_id
        WHERE m.conversation_id = $1

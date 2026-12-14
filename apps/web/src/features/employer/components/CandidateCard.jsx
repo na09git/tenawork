@@ -6,6 +6,7 @@ export default function CandidateCard({
   rank,
   jobId,
   fromUrl = "/employer/matches",
+  onViewProfile,
 }) {
   const profileId = candidate.userId || candidate.candidateId || candidate.id;
   const rankLabel = String(rank).padStart(2, "0");
@@ -33,7 +34,20 @@ export default function CandidateCard({
           </span>
           <div className="min-w-0">
             <h2 className="truncate text-base font-extrabold text-[#142D4E]">
-              {candidate.name}
+              <Link
+                to={`/employer/candidates/${profileId}`}
+                state={{
+                  matchContext: {
+                    score: candidate.score,
+                    matchReasons: candidate.matchReasons,
+                  },
+                  jobId,
+                  from: fromUrl,
+                }}
+                className="hover:text-[#0F766E] hover:underline"
+              >
+                {candidate.name}
+              </Link>
             </h2>
             {titleParts.length > 0 && (
               <p className="mt-0.5 truncate text-xs text-slate-500">
@@ -140,13 +154,29 @@ export default function CandidateCard({
       </div>
 
       {/* Footer CTA */}
-      <div className="mt-auto pt-4">
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+        {typeof onViewProfile === "function" && (
+          <button
+            type="button"
+            onClick={(e) => onViewProfile(candidate, e.currentTarget)}
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E7EFF7] bg-white px-4 text-xs font-bold text-[#142D4E] transition hover:border-[#18A999]"
+          >
+            View profile
+          </button>
+        )}
         <Link
           to={`/employer/candidates/${profileId}`}
-          state={{ candidate, jobId, from: fromUrl }}
-          className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E7EFF7] bg-white px-4 text-xs font-bold text-[#142D4E] transition hover:border-[#18A999]"
+          state={{
+            matchContext: {
+              score: candidate.score,
+              matchReasons: candidate.matchReasons,
+            },
+            jobId,
+            from: fromUrl,
+          }}
+          className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E7EFF7] bg-white px-4 text-xs font-bold text-[#0F766E] transition hover:border-[#18A999]"
         >
-          View profile
+          {typeof onViewProfile === "function" ? "Full page" : "View profile"}
         </Link>
       </div>
     </article>

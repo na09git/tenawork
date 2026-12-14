@@ -73,28 +73,42 @@ const startConversation = catchAsync(async (req, res) => {
   });
 });
 
+const formatParticipantName = (fullName, role) => {
+  if (fullName && String(fullName).trim()) {
+    return String(fullName).trim();
+  }
+  const normalizedRole = String(role || "").toLowerCase();
+  if (normalizedRole === "employer") return "Healthcare employer";
+  return "Healthcare professional";
+};
+
 const getConversations = catchAsync(async (req, res) => {
   const rows = await Conversation.findAllByUser(req.user.id, req.user.role);
 
-  const formatted = rows.map((row) => ({
-    id: row.id,
-    jobId: row.job_id,
-    jobTitle: row.job_title || null,
-    employerId: row.employer_id,
-    candidateId: row.candidate_id,
-    lastMessageAt: row.last_message_at,
-    createdAt: row.created_at,
-    otherParticipant: {
-      id: row.other_id,
-      email: row.other_email,
-      displayName: row.other_email?.split("@")[0] || "Unknown",
-    },
-    lastMessagePreview: row.last_message_body
-      ? row.last_message_body.substring(0, 100)
-      : null,
-    lastMessageRole: row.last_message_role || null,
-    unreadCount: parseInt(row.unread_count, 10),
-  }));
+  const formatted = rows.map((row) => {
+    const canSeeEmail =
+      req.user.role !== "EMPLOYER" || Boolean(row.candidate_has_applied);
+
+    return {
+      id: row.id,
+      jobId: row.job_id,
+      jobTitle: row.job_title || null,
+      employerId: row.employer_id,
+      candidateId: row.candidate_id,
+      lastMessageAt: row.last_message_at,
+      createdAt: row.created_at,
+      otherParticipant: {
+        id: row.other_id,
+        ...(canSeeEmail && row.other_email ? { email: row.other_email } : {}),
+        displayName: formatParticipantName(row.other_full_name, row.other_role),
+      },
+      lastMessagePreview: row.last_message_body
+        ? row.last_message_body.substring(0, 100)
+        : null,
+      lastMessageRole: row.last_message_role || null,
+      unreadCount: parseInt(row.unread_count, 10),
+    };
+  });
 
   res.json({
     success: true,
@@ -122,7 +136,7 @@ const getMessages = catchAsync(async (req, res) => {
     conversationId: row.conversation_id,
     senderId: row.sender_id,
     senderRole: row.sender_role,
-    senderName: row.sender_email?.split("@")[0] || "User",
+    senderName: formatParticipantName(row.sender_full_name, row.sender_role),
     body: row.body,
     readAt: row.read_at,
     createdAt: row.created_at,

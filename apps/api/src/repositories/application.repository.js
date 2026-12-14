@@ -65,9 +65,23 @@ const findApplicantIdsByJobId = async (jobId) => {
   return result.rows.map((row) => row.professional_id);
 };
 
+const hasCandidateAppliedToEmployer = async (employerId, candidateId) => {
+  const result = await query(
+    `SELECT 1
+     FROM applications a
+     JOIN jobs j ON j.id = a.job_id
+     WHERE j.employer_id = $1
+       AND a.professional_id = $2
+     LIMIT 1`,
+    [employerId, candidateId],
+  );
+  return result.rows.length > 0;
+};
+
 module.exports = {
   create,
   findByProfessionalId,
   findByJobId,
   findApplicantIdsByJobId,
+  hasCandidateAppliedToEmployer,
 };

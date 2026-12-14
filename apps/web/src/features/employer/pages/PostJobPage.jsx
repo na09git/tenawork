@@ -55,9 +55,7 @@ export default function PostJobPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to job postings
         </Link>
-        <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-          Recruitment / New role
-        </p>
+
         <h1 className="mt-1 text-2xl font-extrabold text-[#142D4E] sm:text-3xl">
           Create a job posting
         </h1>

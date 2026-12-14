@@ -14,10 +14,9 @@ const ITEM_CLASS =
   "flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors";
 
 const linkClass = ({ isActive }) =>
-  `${ITEM_CLASS} ${
-    isActive
-      ? "bg-[#E8F0F7] font-bold text-[#142D4E]"
-      : "font-medium text-slate-600 hover:bg-[#F5F8FC] hover:text-[#142D4E]"
+  `${ITEM_CLASS} ${isActive
+    ? "bg-[#E8F0F7] font-bold text-[#142D4E]"
+    : "font-medium text-slate-600 hover:bg-[#F5F8FC] hover:text-[#142D4E]"
   }`;
 
 export default function EmployerSidebar({ onNavigate }) {
@@ -38,12 +37,7 @@ export default function EmployerSidebar({ onNavigate }) {
         <TenaWorkLogo />
       </Link>
 
-      <div className="mt-5 rounded-xl border border-[#E7EFF7] bg-[#F5F8FC] px-3.5 py-2.5">
-        <p className="truncate text-xs font-bold text-[#142D4E]">
-          {institutionName}
-        </p>
-        <p className="mt-0.5 text-[11px] text-slate-500">Employer workspace</p>
-      </div>
+
 
       <nav aria-label="Employer workspace" className="mt-5 space-y-1">
         {EMPLOYER_LINKS.map(({ label, to, icon: Icon }) => (

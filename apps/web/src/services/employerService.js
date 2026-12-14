@@ -23,10 +23,18 @@ export async function getEmployerJobs(params = {}) {
   };
 }
 
+// 4. Employer: Get a complete candidate's allowed dossier by user ID
+export async function getCandidateProfile(candidateId) {
+  return responseData(
+    await api.get(`${EMPLOYERS_ENDPOINT}/candidates/${candidateId}`),
+  );
+}
+
 const employerService = {
   getEmployerProfile,
   updateEmployerProfile,
   getEmployerJobs,
+  getCandidateProfile,
 };
 
 export default employerService;

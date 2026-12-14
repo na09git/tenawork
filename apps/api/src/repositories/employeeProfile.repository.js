@@ -274,10 +274,52 @@ const findAllWithUsers = async () => {
   return result.rows;
 };
 
+const findCompleteCandidateById = async (candidateUserId) => {
+  try {
+    const result = await query(
+      `SELECT p.user_id,
+              p.profession,
+              p.highest_qualification,
+              p.clinical_specialty,
+              p.years_experience,
+              p.certifications,
+              p.location,
+              p.willing_to_relocate,
+              p.work_type,
+              p.preferred_shifts,
+              p.work_mode,
+              p.institution_type,
+              p.salary_min,
+              p.salary_max,
+              p.languages,
+              p.culture,
+              p.health_priorities,
+              p.free_text,
+              p.is_complete,
+              (p.professional_license IS NOT NULL AND TRIM(p.professional_license) <> '') AS has_license,
+              u.role AS user_role,
+              u.full_name,
+              u.email
+       FROM employee_profiles p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.user_id = $1
+         AND u.role = 'EMPLOYEE'
+         AND p.is_complete = true`,
+      [candidateUserId],
+    );
+    return result.rows[0] || null;
+  } catch (err) {
+    // Invalid UUID syntax maps cleanly to null -> 404
+    if (err.code === "22P02") return null;
+    throw err;
+  }
+};
+
 module.exports = {
   findByUserId,
   upsertByUserId,
   findAllWithUsers,
+  findCompleteCandidateById,
   computeProfileCompletion,
   normalizeProfilePayload,
 };
