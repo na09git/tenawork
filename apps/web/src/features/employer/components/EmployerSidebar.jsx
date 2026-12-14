@@ -2,6 +2,10 @@ import { Link, NavLink } from "react-router-dom";
 import { Briefcase, Home, MessageSquare, Sparkle } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAuthStore } from "@/store/useAuthStore";
+import {
+  countUnreadMessages,
+  useMessagingStore,
+} from "@/store/useMessagingStore.js";
 
 export const EMPLOYER_LINKS = [
   { label: "Overview", to: "/employer/dashboard", icon: Home },
@@ -21,7 +25,10 @@ const linkClass = ({ isActive }) =>
 
 export default function EmployerSidebar({ onNavigate }) {
   const user = useAuthStore((state) => state.user);
+  const conversations = useMessagingStore((s) => s.conversations);
   if (user?.role !== "EMPLOYER") return null;
+
+  const totalUnread = countUnreadMessages(conversations);
 
   const institutionName =
     user?.company_name || user?.full_name || "Healthcare institution";
@@ -43,7 +50,12 @@ export default function EmployerSidebar({ onNavigate }) {
         {EMPLOYER_LINKS.map(({ label, to, icon: Icon }) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={linkClass}>
             <Icon className="h-[17px] w-[17px]" aria-hidden="true" />
-            {label}
+            <span className="flex-1 truncate">{label}</span>
+            {to === "/employer/messages" && totalUnread > 0 && (
+              <span className="rounded-full bg-[#18A999] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                {totalUnread > 99 ? "99+" : totalUnread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

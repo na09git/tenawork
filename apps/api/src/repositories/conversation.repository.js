@@ -1,10 +1,38 @@
 const { query, pool } = require("../config/db");
 
+let cachedSenderRoleUsesEnum = null;
+
+async function resolveDbSenderRole(senderRole) {
+  if (cachedSenderRoleUsesEnum === null) {
+    try {
+      const res = await query(
+        `SELECT udt_name
+         FROM information_schema.columns
+         WHERE table_name = 'messages' AND column_name = 'sender_role'
+         LIMIT 1`,
+      );
+      cachedSenderRoleUsesEnum = res.rows[0]?.udt_name === "user_role";
+    } catch {
+      cachedSenderRoleUsesEnum = false;
+    }
+  }
+
+  if (!cachedSenderRoleUsesEnum) return senderRole;
+  return String(senderRole).toLowerCase() === "employer"
+    ? "EMPLOYER"
+    : "EMPLOYEE";
+}
+
 const findById = async (conversationId) => {
-  const result = await query(`SELECT * FROM conversations WHERE id = $1`, [
-    conversationId,
-  ]);
-  return result.rows[0] || null;
+  try {
+    const result = await query(`SELECT * FROM conversations WHERE id = $1`, [
+      conversationId,
+    ]);
+    return result.rows[0] || null;
+  } catch (err) {
+    if (err.code === "22P02") return null;
+    throw err;
+  }
 };
 
 const createOrUpdateWithInitialMessage = async ({
@@ -49,11 +77,12 @@ const createOrUpdateWithInitialMessage = async ({
       conversation = created.rows[0];
     }
 
+    const dbSenderRole = await resolveDbSenderRole(senderRole);
     const msgRes = await client.query(
       `INSERT INTO messages (conversation_id, sender_id, sender_role, body)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [conversation.id, employerId, senderRole, body],
+      [conversation.id, employerId, dbSenderRole, body],
     );
 
     await client.query("COMMIT");
@@ -153,11 +182,12 @@ const addMessage = async ({ conversationId, senderId, senderRole, body }) => {
   try {
     await client.query("BEGIN");
 
+    const dbSenderRole = await resolveDbSenderRole(senderRole);
     const msgRes = await client.query(
       `INSERT INTO messages (conversation_id, sender_id, sender_role, body)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [conversationId, senderId, senderRole, body],
+      [conversationId, senderId, dbSenderRole, body],
     );
 
     await client.query(

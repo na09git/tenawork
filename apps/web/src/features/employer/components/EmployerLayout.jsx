@@ -12,6 +12,7 @@ export default function EmployerLayout() {
   const user = useAuthStore((state) => state.user);
   const [menuOpen, setMenuOpen] = useState(false);
   const isEmployer = user?.role === "EMPLOYER";
+  const isMessagesPage = location.pathname.startsWith("/employer/messages");
 
   // Close mobile drawer on Escape key & lock background scroll when open
   useEffect(() => {
@@ -122,8 +123,17 @@ export default function EmployerLayout() {
         <EmployerTopbar onMenuOpen={() => setMenuOpen(true)} />
 
         {/* Increased max-width from max-w-7xl (1280px) to max-w-[1600px] */}
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-6 lg:px-10 lg:py-8">
-          <div key={location.pathname} className="animate-page-enter">
+        <main
+          className={
+            isMessagesPage
+              ? "w-full flex-1 overflow-hidden"
+              : "mx-auto w-full max-w-[1600px] flex-1 p-4 sm:p-6 lg:px-10 lg:py-8"
+          }
+        >
+          <div
+            key={location.pathname}
+            className={`animate-page-enter ${isMessagesPage ? "h-full" : ""}`}
+          >
             <Outlet />
           </div>
         </main>

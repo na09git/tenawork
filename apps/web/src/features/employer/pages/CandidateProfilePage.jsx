@@ -16,6 +16,7 @@ export default function CandidateProfilePage() {
     getSafeInternalPath(location.state?.from, "/employer/matches") ||
     "/employer/matches";
   const matchContext = location.state?.matchContext ?? null;
+  const jobId = location.state?.jobId ?? null;
 
   const [state, setState] = useState({
     candidate: null,
@@ -96,7 +97,11 @@ export default function CandidateProfilePage() {
           onRetry={() => setAttempt((n) => n + 1)}
         />
       ) : (
-        <CandidateDossier candidate={candidate} matchContext={matchContext} />
+        <CandidateDossier
+          candidate={candidate}
+          matchContext={matchContext}
+          jobId={jobId}
+        />
       )}
     </div>
   );

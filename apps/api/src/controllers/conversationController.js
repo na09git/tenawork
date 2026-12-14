@@ -4,6 +4,22 @@ const Job = require("../repositories/job.repository");
 const catchAsync = require("../utils/catchAsync");
 const ApiError = require("../utils/apiError");
 
+const MAX_MESSAGE_LENGTH = 2000;
+
+const validateMessageText = (rawMessage) => {
+  if (typeof rawMessage !== "string" || !rawMessage.trim()) {
+    throw new ApiError("Message cannot be empty", 400);
+  }
+  const trimmed = rawMessage.trim();
+  if (trimmed.length > MAX_MESSAGE_LENGTH) {
+    throw new ApiError(
+      `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer`,
+      400,
+    );
+  }
+  return trimmed;
+};
+
 const toMessageSenderRole = (role) =>
   role === "EMPLOYER" ? "employer" : "candidate";
 
@@ -29,13 +45,21 @@ const startConversation = catchAsync(async (req, res) => {
     throw new ApiError("Only employers can start conversations", 403);
   }
 
-  const { candidateId, jobId, message } = req.body;
+  const { candidateId, jobId, message } = req.body || {};
 
-  if (!candidateId || !message?.trim()) {
+  if (!candidateId) {
     throw new ApiError("candidateId and message are required", 400);
   }
+  const cleanMessage = validateMessageText(message);
 
-  const candidate = await User.findById(candidateId);
+  let candidate;
+  try {
+    candidate = await User.findById(candidateId);
+  } catch (err) {
+    if (err.code === "22P02") candidate = null;
+    else throw err;
+  }
+
   if (!candidate) {
     throw new ApiError(
       "Candidate not found. Make sure candidateId is the candidate's user ID.",
@@ -50,7 +74,13 @@ const startConversation = catchAsync(async (req, res) => {
   }
 
   if (jobId) {
-    const job = await Job.findById(jobId);
+    let job;
+    try {
+      job = await Job.findById(jobId);
+    } catch (err) {
+      if (err.code === "22P02") job = null;
+      else throw err;
+    }
     if (!job) {
       throw new ApiError("Job not found", 404);
     }
@@ -64,7 +94,7 @@ const startConversation = catchAsync(async (req, res) => {
     candidateId,
     jobId,
     senderRole: toMessageSenderRole(req.user.role),
-    body: message.trim(),
+    body: cleanMessage,
   });
 
   res.status(201).json({
@@ -87,7 +117,7 @@ const getConversations = catchAsync(async (req, res) => {
 
   const formatted = rows.map((row) => {
     const canSeeEmail =
-      req.user.role !== "EMPLOYER" || Boolean(row.candidate_has_applied);
+      req.user.role === "EMPLOYER" && Boolean(row.candidate_has_applied);
 
     return {
       id: row.id,
@@ -158,11 +188,7 @@ const getMessages = catchAsync(async (req, res) => {
 const sendMessage = catchAsync(async (req, res) => {
   const { id } = req.params;
   const userId = req.user.id;
-  const { message } = req.body;
-
-  if (!message?.trim()) {
-    throw new ApiError("message is required", 400);
-  }
+  const cleanMessage = validateMessageText(req.body?.message);
 
   await assertParticipant(id, userId);
 
@@ -170,7 +196,7 @@ const sendMessage = catchAsync(async (req, res) => {
     conversationId: id,
     senderId: userId,
     senderRole: toMessageSenderRole(req.user.role),
-    body: message.trim(),
+    body: cleanMessage,
   });
 
   res.status(201).json({

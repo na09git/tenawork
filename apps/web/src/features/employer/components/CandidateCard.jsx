@@ -1,5 +1,14 @@
 import { Link } from "react-router-dom";
-import { Briefcase, Mail, MapPin, Sparkle, Stethoscope } from "lucide-react";
+import { Briefcase, Mail, MapPin, MessageSquare, Sparkle, Stethoscope } from "lucide-react";
+
+export function buildCandidateContactUrl(candidateId, candidateName, jobId) {
+  const params = new URLSearchParams();
+  if (candidateId) params.set("candidateId", String(candidateId));
+  if (candidateName) params.set("name", String(candidateName));
+  if (jobId) params.set("jobId", String(jobId));
+  const qs = params.toString();
+  return `/employer/messages${qs ? `?${qs}` : ""}`;
+}
 
 export default function CandidateCard({
   candidate,
@@ -178,6 +187,15 @@ export default function CandidateCard({
         >
           {typeof onViewProfile === "function" ? "Full page" : "View profile"}
         </Link>
+        {profileId && (
+          <Link
+            to={buildCandidateContactUrl(profileId, candidate.name, jobId)}
+            className="ml-auto inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#142D4E] px-4 text-xs font-bold text-white transition hover:bg-[#0F766E]"
+          >
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            Contact
+          </Link>
+        )}
       </div>
     </article>
   );

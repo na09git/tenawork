@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Bell, ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search } from "lucide-react";
+import TopbarMessageControls from "@/features/messaging/components/TopbarMessageControls.jsx";
 import ProfileStrengthBar from "@/features/professional/components/ProfileStrengthBar.jsx";
 import useEmployeeProfile from "@/features/professional/hooks/useEmployeeProfile";
 import useDebounce from "@/hooks/useDebounce";
@@ -13,10 +14,11 @@ export default function Topbar({ onMenuOpen }) {
   const [params] = useSearchParams();
   const user = useAuthStore((state) => state.user);
   const isEmployee = user?.role === "EMPLOYEE";
+  const onJobs = pathname === "/jobs";
   const { profile } = useEmployeeProfile();
 
   const [query, setQuery] = useState(() =>
-    pathname === "/jobs" ? (params.get("keyword") ?? "") : "",
+    onJobs ? (params.get("keyword") ?? "") : "",
   );
   const debouncedQuery = useDebounce(query.trim(), 400);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -24,8 +26,9 @@ export default function Topbar({ onMenuOpen }) {
   const accountRef = useRef(null);
 
   function search(keyword) {
-    const onJobs = pathname === "/jobs";
     if (!keyword && !onJobs) return;
+    if (onJobs && (params.get("keyword") ?? "") === keyword) return;
+
     const nextParams = new URLSearchParams(onJobs ? params : undefined);
     if (keyword) {
       nextParams.set("keyword", keyword);
@@ -37,22 +40,17 @@ export default function Topbar({ onMenuOpen }) {
     navigate(`/jobs${qs ? `?${qs}` : ""}`, { replace: onJobs });
   }
 
-  // Keep input synced when URL keyword changes externally (e.g. Clear filters)
   useEffect(() => {
     if (document.activeElement === inputRef.current) return;
-    if (pathname === "/jobs") {
-      setQuery(params.get("keyword") ?? "");
-    } else {
-      setQuery("");
-    }
-  }, [pathname, params]);
+    setQuery(onJobs ? (params.get("keyword") ?? "") : "");
+  }, [onJobs, params]);
 
-  // Search as the user types, but only while the search box is in use
   useEffect(() => {
-    if (document.activeElement === inputRef.current) search(debouncedQuery);
+    if (document.activeElement === inputRef.current) {
+      search(debouncedQuery);
+    }
   }, [debouncedQuery]);
 
-  // Close the account menu on outside click or Escape
   useEffect(() => {
     if (!accountOpen) return;
     const onPointer = (e) =>
@@ -107,24 +105,19 @@ export default function Topbar({ onMenuOpen }) {
           onChange={(e) => setQuery(e.target.value)}
           aria-label="Search jobs"
           placeholder="Search jobs"
-          className="w-full min-w-0 border-0 bg-transparent text-sm text-[#243247] focus:outline-none focus:ring-0"
+          className="w-full min-w-0 border-0 bg-transparent text-sm text-[#243247] focus:outline-none"
         />
       </form>
 
       <div className="ml-auto flex items-center gap-1 sm:gap-3">
         {isEmployee && (
-          <ProfileStrengthBar
-            value={profile?.profileCompletion ?? user?.profileCompletion ?? null}
-          />
+          <>
+            <ProfileStrengthBar
+              value={profile?.profileCompletion ?? user?.profileCompletion ?? null}
+            />
+            <TopbarMessageControls messagesPath="/pro/messages" />
+          </>
         )}
-
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="rounded-lg p-2 text-[#142D4E] hover:bg-[#F5F8FC]"
-        >
-          <Bell className="h-5 w-5" />
-        </button>
 
         <div ref={accountRef} className="relative">
           <button

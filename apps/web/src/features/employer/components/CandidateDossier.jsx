@@ -1,5 +1,17 @@
-import { Award, Briefcase, CheckCircle2, GraduationCap, Mail, MapPin, ShieldCheck, Sparkle } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  Award,
+  Briefcase,
+  CheckCircle2,
+  GraduationCap,
+  Mail,
+  MapPin,
+  MessageSquare,
+  ShieldCheck,
+  Sparkle,
+} from "lucide-react";
 import { formatSalaryRange } from "@/utils/formatCurrency.js";
+import { buildCandidateContactUrl } from "./CandidateCard.jsx";
 
 function getInitials(name = "") {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -14,10 +26,12 @@ function getInitials(name = "") {
 export default function CandidateDossier({
   candidate,
   matchContext = null,
+  jobId = null,
   compact = false,
 }) {
   if (!candidate) return null;
 
+  const profileId = candidate.user_id || candidate.candidate_id || candidate.id;
   const score = matchContext?.score ?? null;
   const matchReasons = Array.isArray(matchContext?.matchReasons)
     ? matchContext.matchReasons
@@ -103,6 +117,15 @@ export default function CandidateDossier({
                 <Sparkle className="h-3 w-3" aria-hidden="true" />
                 {score}% match
               </span>
+            )}
+            {profileId && (
+              <Link
+                to={buildCandidateContactUrl(profileId, candidate.name, jobId)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#142D4E] px-4 text-xs font-bold text-white transition hover:bg-[#0F766E]"
+              >
+                <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                Contact
+              </Link>
             )}
           </div>
         </div>

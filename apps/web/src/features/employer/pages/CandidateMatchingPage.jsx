@@ -637,6 +637,7 @@ export default function CandidateMatchingPage() {
               : null
           }
           candidateName={drawerCandidate?.name}
+          jobId={selectedJob?.id || null}
           matchContext={
             drawerCandidate
               ? {

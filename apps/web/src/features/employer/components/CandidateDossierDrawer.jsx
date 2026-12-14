@@ -16,6 +16,7 @@ export default function CandidateDossierDrawer({
   candidateId,
   candidateName = "Candidate profile",
   matchContext = null,
+  jobId = null,
   fromUrl = "/employer/matches",
   onClose,
   returnFocusRef,
@@ -150,7 +151,7 @@ export default function CandidateDossierDrawer({
             {candidateId && (
               <Link
                 to={`/employer/candidates/${candidateId}`}
-                state={{ matchContext, from: fromUrl }}
+                state={{ matchContext, jobId, from: fromUrl }}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E7EFF7] bg-white px-3 text-xs font-bold text-[#0F766E] transition hover:border-[#18A999]"
               >
                 <span>Open full page</span>
@@ -187,6 +188,7 @@ export default function CandidateDossierDrawer({
             <CandidateDossier
               candidate={candidate}
               matchContext={matchContext}
+              jobId={jobId}
               compact
             />
           )}

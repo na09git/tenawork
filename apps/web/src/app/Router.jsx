@@ -26,6 +26,8 @@ import PostJobPage from "@/features/employer/pages/PostJobPage.jsx";
 import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
 import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
 import CandidateProfilePage from "@/features/employer/pages/CandidateProfilePage.jsx";
+import MessagesPage from "@/features/messaging/MessagesPage.jsx";
+
 function RedirectProJobs() {
   const { search } = useLocation();
   return <Navigate to={`/jobs${search}`} replace />;
@@ -36,11 +38,6 @@ function RedirectProJobDetails() {
   const { search } = useLocation();
   return <Navigate to={`/jobs/${id}${search}`} replace />;
 }
-
-// Placeholder for sidebar pages that aren't built yet
-const comingSoon = (title) => (
-  <h1 className="text-xl font-bold text-[#142D4E]">{title} (coming soon)</h1>
-);
 
 export const router = createBrowserRouter([
   {
@@ -77,7 +74,7 @@ export const router = createBrowserRouter([
           { path: 'profile', element: <ProProfile /> },
           { path: "saved", element: <SavedJobsPage /> },
           { path: "applications", element: <ApplicationsPage /> },
-          { path: "messages", element: comingSoon("Messages") },
+          { path: "messages", element: <MessagesPage /> },
           { path: "preferences", element: <PreferenceWizardPage /> },
         ],
       },
@@ -97,7 +94,7 @@ export const router = createBrowserRouter([
           { path: "jobs/:id/edit", element: <EditJobPage /> },
           { path: "matches", element: <CandidateMatchingPage /> },
           { path: "candidates/:id", element: <CandidateProfilePage /> },
-          { path: "messages", element: comingSoon("Messages") },
+          { path: "messages", element: <MessagesPage /> },
         ],
       },
     ],

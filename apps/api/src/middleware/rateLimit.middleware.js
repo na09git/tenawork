@@ -1,9 +1,9 @@
 const rateLimit = require("express-rate-limit");
 
-// 1. General limiter for all API routes (e.g., 100 requests per 15 mins)
+// 1. General limiter for all API routes
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 100, // Max requests per IP per window
+  limit: process.env.NODE_ENV === "production" ? 600 : 1000, // Accommodates SPA navigation and polling
   standardHeaders: "draft-7", // Sends RateLimit-* headers to the client
   legacyHeaders: false,
   message: {

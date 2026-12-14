@@ -10,6 +10,10 @@ import {
 } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAuthStore } from "@/store/useAuthStore";
+import {
+  countUnreadMessages,
+  useMessagingStore,
+} from "@/store/useMessagingStore.js";
 
 export const PRO_LINKS = [
   { label: "Overview", to: "/pro/dashboard", icon: Home },
@@ -29,7 +33,10 @@ const linkClass = ({ isActive }) =>
 
 export default function ProSidebar({ onNavigate }) {
   const user = useAuthStore((state) => state.user);
+  const conversations = useMessagingStore((s) => s.conversations);
   if (user?.role !== "EMPLOYEE") return null;
+
+  const totalUnread = countUnreadMessages(conversations);
 
   return (
     <div className="px-[18px] py-[26px]">
@@ -47,7 +54,12 @@ export default function ProSidebar({ onNavigate }) {
         {PRO_LINKS.map(({ label, to, icon: Icon }) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={linkClass}>
             <Icon className="h-[17px] w-[17px]" />
-            {label}
+            <span className="flex-1 truncate">{label}</span>
+            {to === "/pro/messages" && totalUnread > 0 && (
+              <span className="rounded-full bg-[#18A999] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                {totalUnread > 99 ? "99+" : totalUnread}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

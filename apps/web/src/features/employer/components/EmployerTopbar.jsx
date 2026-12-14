@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell, ChevronDown, LogOut, Menu, User } from "lucide-react";
+import { ChevronDown, LogOut, Menu, User } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
+import TopbarMessageControls from "@/features/messaging/components/TopbarMessageControls.jsx";
 import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
 
@@ -66,13 +67,10 @@ export default function EmployerTopbar({ onMenuOpen }) {
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-3">
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="rounded-lg p-2 text-[#142D4E] transition hover:bg-[#F5F8FC]"
-        >
-          <Bell className="h-5 w-5" aria-hidden="true" />
-        </button>
+        <TopbarMessageControls
+          messagesPath="/employer/messages"
+          isEmployer
+        />
 
         <div ref={accountRef} className="relative hidden sm:block">
           <button
