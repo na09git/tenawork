@@ -205,12 +205,13 @@ export default function JobDiscoveryPage() {
     },
     [setSearchParams],
   );
-
   useEffect(() => {
+    if (debouncedKeyword !== keywordInput.trim()) return;
+
     if (debouncedKeyword !== keyword.trim()) {
       updateFilters({ keyword: debouncedKeyword });
     }
-  }, [debouncedKeyword, keyword, updateFilters]);
+  }, [debouncedKeyword]);
 
   useEffect(() => {
     let active = true;

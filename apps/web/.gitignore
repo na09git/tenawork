@@ -1,1 +1,7 @@
-/node_modules
+# Dependencies (anywhere in the repo)
+node_modules/
+
+# Environment variables (all variations)
+.env
+.env.*
+!.env.example
