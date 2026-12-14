@@ -6,6 +6,7 @@ import {
   MessageSquare,
   Search,
   Sparkle,
+  User,
 } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -17,6 +18,7 @@ export const PRO_LINKS = [
   { label: "Applications", to: "/pro/applications", icon: FileText },
   { label: "Messages", to: "/pro/messages", icon: MessageSquare },
   { label: "AI Match Tuning", to: "/pro/preferences", icon: Sparkle },
+  { label: "Profile", to: "/pro/profile", icon: User }
 ];
 
 const ITEM =

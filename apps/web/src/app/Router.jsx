@@ -18,7 +18,7 @@ import JobDetailsPage from "@/features/professional/pages/JobDetailsPage.jsx";
 import SavedJobsPage from "@/features/professional/pages/SavedJobsPage.jsx";
 import ApplicationsPage from "@/features/professional/pages/ApplicationsPage.jsx";
 import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
-
+import ProProfile from "@/features/professional/pages/Profile";
 function RedirectProJobs() {
   const { search } = useLocation();
   return <Navigate to={`/jobs${search}`} replace />;
@@ -67,6 +67,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: "dashboard", element: <ProDashboardPage /> },
+          { path: 'profile', element: <ProProfile /> },
           { path: "saved", element: <SavedJobsPage /> },
           { path: "applications", element: <ApplicationsPage /> },
           { path: "messages", element: comingSoon("Messages") },
