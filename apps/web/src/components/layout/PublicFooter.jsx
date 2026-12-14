@@ -64,12 +64,7 @@ export default function PublicFooter() {
               aria-label="TenaWork home"
               className="inline-flex items-center gap-2.5"
             >
-              <span className="inline-flex rounded-lg bg-white p-1.5">
-                <TenaWorkLogo />
-              </span>
-              <span className="font-display text-xl font-extrabold tracking-tight text-white">
-                TenaWork
-              </span>
+              <TenaWorkLogo darkText accent="#99F6E4" className="h-9" />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-relaxed">
               Connecting healthcare talent with leading institutions.

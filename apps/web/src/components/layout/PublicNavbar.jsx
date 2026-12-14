@@ -71,9 +71,6 @@ export default function PublicNavbar() {
           className="flex shrink-0 items-center gap-2.5"
         >
           <TenaWorkLogo />
-          <span className="font-display text-base font-extrabold tracking-tight text-[#142D4E]">
-            TenaWork
-          </span>
         </Link>
 
         <nav
@@ -155,25 +152,22 @@ export default function PublicNavbar() {
       <div
         aria-hidden="true"
         onClick={closeMenu}
-        className={`absolute inset-x-0 top-full h-screen bg-[#142D4E]/40 transition-all duration-300 motion-reduce:transition-none lg:hidden ${
-          mobileOpen ? "visible opacity-100" : "invisible opacity-0"
-        }`}
+        className={`absolute inset-x-0 top-full h-screen bg-[#142D4E]/40 transition-all duration-300 motion-reduce:transition-none lg:hidden ${mobileOpen ? "visible opacity-100" : "invisible opacity-0"
+          }`}
       />
 
       {/* Menu panel: overlays the page and unrolls from under the bar */}
       <div
         id="mobile-menu"
-        className={`absolute inset-x-0 top-full grid bg-white shadow-xl transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:hidden ${
-          mobileOpen ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
-        }`}
+        className={`absolute inset-x-0 top-full grid bg-white shadow-xl transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none lg:hidden ${mobileOpen ? "visible grid-rows-[1fr]" : "invisible grid-rows-[0fr]"
+          }`}
       >
         <div className="overflow-hidden">
           <div
-            className={`max-h-[calc(100dvh-4rem)] overflow-y-auto px-5 pb-6 transition-all duration-300 motion-reduce:transition-none ${
-              mobileOpen
+            className={`max-h-[calc(100dvh-4rem)] overflow-y-auto px-5 pb-6 transition-all duration-300 motion-reduce:transition-none ${mobileOpen
                 ? "translate-y-0 opacity-100 delay-75"
                 : "-translate-y-3 opacity-0"
-            }`}
+              }`}
           >
             <nav aria-label="Mobile navigation">
               {NAV_LINKS.map((item) => (
