@@ -12,6 +12,7 @@ import EmptyState from "@/components/shared/EmptyState";
 import ErrorBanner from "@/components/shared/ErrorBanner";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton";
 import { useAuthStore } from "@/store/useAuthStore";
+import VerificationBanner from "@/features/verification/components/VerificationBanner.jsx";
 import JobMatchCard from "../components/JobMatchCard";
 import MatchBadge from "../components/MatchBadge";
 import MatchRationaleBox from "../components/MatchRationaleBox";
@@ -372,7 +373,6 @@ function HeroSkeleton() {
 
 export default function ProDashboardPage() {
   const user = useAuthStore((s) => s.user);
-  console.log("user...........", user)
 
   const {
     profile,
@@ -663,6 +663,8 @@ export default function ProDashboardPage() {
   return (
     <div className="space-y-6">
       <style>{MOTION_CSS}</style>
+
+      <VerificationBanner role="EMPLOYEE" />
 
       {/* Hero: greeting + profile completion */}
       <section

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import ErrorBanner from "@/components/shared/ErrorBanner";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton";
+import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
 import { getErrorMessage } from "@/services/apiClient";
 import { createApplication } from "@/services/applicationService";
 import { getJob } from "@/services/jobService";
@@ -347,9 +348,15 @@ export default function JobDetailsPage() {
                     <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-[#142D4E] sm:text-3xl">
                       {job.title}
                     </h1>
-                    <p className="mt-1.5 text-base font-semibold text-slate-600">
-                      {company}
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <p className="text-base font-semibold text-slate-600">
+                        {company}
+                      </p>
+                      <VerifiedBadge
+                        status={job.verification_status}
+                        variant="employer"
+                      />
+                    </div>
                     <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-500">
                       <MapPin className="h-4 w-4 shrink-0 text-[#18A999]" />
                       {place}

@@ -1,4 +1,5 @@
 const express = require("express");
+const path = require("path");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
@@ -14,6 +15,8 @@ const matchRoutes = require("./routes/match");
 const applicationRoutes = require("./routes/applications");
 const conversationRoutes = require("./routes/conversations");
 const savedJobRoutes = require("./routes/savedJobs");
+const verificationRoutes = require("./routes/verificationRoutes");
+const adminRoutes = require("./routes/adminRoutes");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
 const { generalLimiter } = require("./middleware/rateLimit.middleware");
@@ -21,7 +24,11 @@ const { generalLimiter } = require("./middleware/rateLimit.middleware");
 const app = express();
 
 // 1. Security HTTP headers
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
 
 // 2. CORS (Allow cookies/credentials from your frontend)
 app.use(
@@ -82,6 +89,15 @@ app.get(`/api/${version}/health`, (req, res) => {
 
 app.use(`/api/${version}`, generalLimiter);
 
+// Serve uploaded verification documents statically
+app.use(
+  "/uploads",
+  express.static(path.resolve(__dirname, "../uploads"), {
+    dotfiles: "ignore",
+    index: false,
+  }),
+);
+
 // 7. Routes
 app.use(`/api/${version}/auth`, authRoutes);
 app.use(`/api/${version}/employees`, employeeRoutes);
@@ -91,6 +107,8 @@ app.use(`/api/${version}/matches`, matchRoutes);
 app.use(`/api/${version}/applications`, applicationRoutes);
 app.use(`/api/${version}/conversations`, conversationRoutes);
 app.use(`/api/${version}/saved-jobs`, savedJobRoutes);
+app.use(`/api/${version}/verifications`, verificationRoutes);
+app.use(`/api/${version}/admin`, adminRoutes);
 
 // 8. 404 Catch-All (Works in both Express 4 & Express 5 without wildcard syntax errors)
 app.use((req, res, next) => {

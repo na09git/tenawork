@@ -4,7 +4,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 const ROLE_HOME_ROUTES = {
   EMPLOYEE: "/pro/dashboard",
   EMPLOYER: "/employer/dashboard",
-  ADMIN: "/admin/overview",
+  ADMIN: "/admin/verifications",
 };
 
 export default function RoleGuard({ allowedRoles = [] }) {

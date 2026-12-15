@@ -1,6 +1,6 @@
 const { pool, query } = require("../config/db");
 
-const PUBLIC_COLUMNS = `id, email, full_name, role, photo, created_at, updated_at`;
+const PUBLIC_COLUMNS = `id, email, full_name, role, photo, is_email_verified, created_at, updated_at`;
 
 const UPDATABLE_FIELDS = {
   full_name: "full_name",
@@ -80,6 +80,14 @@ const updateById = async (userId, updates) => {
     return findById(userId); // nothing to update, return current user instead of null
   }
 
+  if (updates.email !== undefined) {
+    setClauses.push(
+      `is_email_verified = false`,
+      `email_verification_code = NULL`,
+      `email_verification_expires = NULL`,
+    );
+  }
+
   params.push(userId);
   const result = await query(
     `UPDATE users
@@ -128,6 +136,35 @@ const updatePassword = async (userId, hashedPassword) => {
   );
 };
 
+// ---- Email verification OTP ----
+
+const setEmailVerificationOtp = async (userId, code, expiresAt) => {
+  await query(
+    `UPDATE users
+     SET email_verification_code = $1,
+         email_verification_expires = $2,
+         updated_at = NOW()
+     WHERE id = $3`,
+    [code, expiresAt, userId],
+  );
+};
+
+const verifyEmailWithOtp = async (userId, code) => {
+  const result = await query(
+    `UPDATE users
+     SET is_email_verified = true,
+         email_verification_code = NULL,
+         email_verification_expires = NULL,
+         updated_at = NOW()
+     WHERE id = $1
+       AND email_verification_code = $2
+       AND email_verification_expires > NOW()
+     RETURNING ${PUBLIC_COLUMNS}`,
+    [userId, code],
+  );
+  return result.rows[0] || null;
+};
+
 module.exports = {
   createWithProfile,
   findByEmail,
@@ -136,4 +173,6 @@ module.exports = {
   setResetToken,
   findByValidResetToken,
   updatePassword,
+  setEmailVerificationOtp,
+  verifyEmailWithOtp,
 };

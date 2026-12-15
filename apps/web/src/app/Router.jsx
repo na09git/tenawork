@@ -1,4 +1,4 @@
-// src/app/Router.jsx
+
 import {
   createBrowserRouter,
   Navigate,
@@ -27,6 +27,11 @@ import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
 import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
 import CandidateProfilePage from "@/features/employer/pages/CandidateProfilePage.jsx";
 import MessagesPage from "@/features/messaging/MessagesPage.jsx";
+import VerificationPage from "@/features/verification/pages/VerificationPage.jsx";
+import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
+import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboardingPage.jsx";
+import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
+import AdminVerificationsPage from "@/features/admin/pages/AdminVerificationsPage.jsx";
 
 function RedirectProJobs() {
   const { search } = useLocation();
@@ -65,6 +70,7 @@ export const router = createBrowserRouter([
   {
     element: <RoleGuard allowedRoles={["EMPLOYEE"]} />,
     children: [
+      { path: "/pro/onboarding", element: <ProOnboardingPage /> },
       {
         path: "/pro",
         element: <AppShell />,
@@ -72,6 +78,7 @@ export const router = createBrowserRouter([
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: "dashboard", element: <ProDashboardPage /> },
           { path: 'profile', element: <ProProfile /> },
+          { path: "verification", element: <VerificationPage /> },
           { path: "saved", element: <SavedJobsPage /> },
           { path: "applications", element: <ApplicationsPage /> },
           { path: "messages", element: <MessagesPage /> },
@@ -83,6 +90,7 @@ export const router = createBrowserRouter([
   {
     element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
     children: [
+      { path: "/employer/onboarding", element: <EmployerOnboardingPage /> },
       {
         path: "/employer",
         element: <EmployerLayout />,
@@ -95,6 +103,20 @@ export const router = createBrowserRouter([
           { path: "matches", element: <CandidateMatchingPage /> },
           { path: "candidates/:id", element: <CandidateProfilePage /> },
           { path: "messages", element: <MessagesPage /> },
+          { path: "verification", element: <VerificationPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    element: <RoleGuard allowedRoles={["ADMIN"]} />,
+    children: [
+      {
+        path: "/admin",
+        element: <AdminLayout />,
+        children: [
+          { index: true, element: <Navigate to="verifications" replace /> },
+          { path: "verifications", element: <AdminVerificationsPage /> },
         ],
       },
     ],

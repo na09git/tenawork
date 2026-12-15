@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { formatSalaryRange } from "@/utils/formatCurrency";
+import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
 
 function getCompanyInitials(name) {
   if (!name) return "TW";
@@ -152,6 +153,10 @@ export default function JobMatchCard({
                 <Building2 className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
                 {companyName}
               </span>
+              <VerifiedBadge
+                status={job.verification_status}
+                variant="employer"
+              />
               <span className="text-slate-300" aria-hidden="true">
                 •
               </span>

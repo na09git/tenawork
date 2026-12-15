@@ -102,6 +102,8 @@ export function normalizeCandidateMatch(item = {}) {
         ? item.healthPriorities
         : [],
     bio: item.bio ?? null,
+    verificationStatus:
+      item.verification_status ?? item.verificationStatus ?? "unverified",
     score:
       parsedScore !== null && !Number.isNaN(parsedScore)
         ? Math.round(parsedScore)

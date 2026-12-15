@@ -1,4 +1,5 @@
 const bcrypt = require("bcrypt");
+const crypto = require("crypto");
 const multer = require("multer");
 const fs = require("fs");
 const User = require("../repositories/user.repository");
@@ -10,6 +11,7 @@ const {
   generateResetToken,
 } = require("../utils/generateTokens");
 const sendPasswordResetEmail = require("../utils/sendPasswordResetEmail"); // adjust path/name to yours
+const { sendVerificationEmail } = require("../utils/sendVerificationEmail");
 
 const UPLOAD_DIR = "public/uploads/";
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -260,6 +262,70 @@ const resetPassword = catchAsync(async (req, res, next) => {
   res.json({ success: true, message: "Password reset successful" });
 });
 
+const OTP_TTL_MS = 15 * 60 * 1000;
+
+const sendVerificationOtp = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ApiError("User not found", 404));
+  }
+
+  if (user.is_email_verified) {
+    return res.json({
+      success: true,
+      alreadyVerified: true,
+      message: "Email is already verified",
+      data: { is_email_verified: true },
+    });
+  }
+
+  const code = crypto.randomInt(100000, 1000000).toString();
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+
+  await User.setEmailVerificationOtp(user.id, code, expiresAt);
+  await sendVerificationEmail(user.email, code);
+
+  res.json({
+    success: true,
+    message: "Verification code sent to your email",
+    data: { expiresInMinutes: 15 },
+  });
+});
+
+const verifyEmail = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ApiError("User not found", 404));
+  }
+
+  if (user.is_email_verified) {
+    return res.json({
+      success: true,
+      message: "Email is already verified",
+      data: { user, is_email_verified: true },
+    });
+  }
+
+  const cleanCode = String(req.body?.code || "").trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return next(new ApiError("A valid 6-digit verification code is required", 400));
+  }
+
+  const verifiedUser = await User.verifyEmailWithOtp(user.id, cleanCode);
+  if (!verifiedUser) {
+    return next(new ApiError("Invalid or expired verification code", 400));
+  }
+
+  res.json({
+    success: true,
+    message: "Email verified successfully",
+    data: {
+      user: verifiedUser,
+      is_email_verified: true,
+    },
+  });
+});
+
 module.exports = {
   register,
   login,
@@ -269,5 +335,7 @@ module.exports = {
   updateMe,
   forgotPassword,
   resetPassword,
-  uploadUserPhoto
+  uploadUserPhoto,
+  sendVerificationOtp,
+  verifyEmail,
 };

@@ -44,7 +44,8 @@ const findByJobId = async (jobId) => {
             ep.work_type AS applicant_work_type,
             ep.location AS applicant_location,
             ep.institution_type AS applicant_institution_type,
-            ep.health_priorities AS applicant_health_priorities
+            ep.health_priorities AS applicant_health_priorities,
+            COALESCE(ep.verification_status, 'unverified') AS applicant_verification_status
      FROM applications a
      JOIN users u ON u.id = a.professional_id
      LEFT JOIN employee_profiles ep ON ep.user_id = a.professional_id

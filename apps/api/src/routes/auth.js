@@ -8,7 +8,9 @@ const {
   getMe,
   forgotPassword,
   resetPassword,
-  uploadUserPhoto
+  uploadUserPhoto,
+  sendVerificationOtp,
+  verifyEmail,
 } = require("../controllers/authController");
 const {
   registerValidation,
@@ -17,6 +19,7 @@ const {
   updateMeValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
+  verifyEmailValidation,
 } = require("../validator/auth.validator");
 const { authLimiter } = require("../middleware/rateLimit.middleware");
 const { requireAuth } = require("../middleware/auth.middleware");
@@ -35,5 +38,7 @@ router.post("/reset-password/:token", resetPasswordValidation, resetPassword);
 // Protected user routes
 router.get("/me", requireAuth, getMe);
 router.patch("/updateMe", requireAuth, authLimiter, uploadUserPhoto, updateMeValidation, updateMe);
+router.post("/send-verification-otp", requireAuth, authLimiter, sendVerificationOtp);
+router.post("/verify-email", requireAuth, authLimiter, verifyEmailValidation, verifyEmail);
 
 module.exports = router;

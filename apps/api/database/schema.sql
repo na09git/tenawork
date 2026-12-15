@@ -9,12 +9,15 @@ CREATE TYPE user_role AS ENUM ('EMPLOYEE', 'EMPLOYER', 'ADMIN');
 
 -- Users table
 CREATE TABLE users (
-  id                UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  email             VARCHAR(255) UNIQUE NOT NULL,
-  password          VARCHAR(255) NOT NULL,
-  role              user_role NOT NULL DEFAULT 'EMPLOYEE',
-  created_at        TIMESTAMP DEFAULT NOW(),
-  updated_at        TIMESTAMP DEFAULT NOW()
+  id                         UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  email                      VARCHAR(255) UNIQUE NOT NULL,
+  password                   VARCHAR(255) NOT NULL,
+  role                       user_role NOT NULL DEFAULT 'EMPLOYEE',
+  is_email_verified          BOOLEAN NOT NULL DEFAULT FALSE,
+  email_verification_code    VARCHAR(10),
+  email_verification_expires TIMESTAMPTZ,
+  created_at                 TIMESTAMP DEFAULT NOW(),
+  updated_at                 TIMESTAMP DEFAULT NOW()
 );
 
 -- Employee profiles
@@ -40,19 +43,32 @@ CREATE TABLE employee_profiles (
   health_priorities     TEXT[],
   free_text             TEXT,
   is_complete           BOOLEAN NOT NULL DEFAULT FALSE,
+  verification_status   VARCHAR(20) NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'pending', 'verified', 'rejected')),
+  license_number        VARCHAR(100),
+  license_expiry_date   DATE,
+  license_document_url  TEXT,
+  degree_document_url   TEXT,
+  verification_notes    TEXT,
+  verified_at           TIMESTAMPTZ,
   created_at            TIMESTAMP DEFAULT NOW(),
   updated_at            TIMESTAMP DEFAULT NOW()
 );
 
 -- Employer profiles
 CREATE TABLE employer_profiles (
-  id                UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id           UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  company_name      VARCHAR(255),
-  location          VARCHAR(255),
-  institution_type  VARCHAR(100),
-  created_at        TIMESTAMP DEFAULT NOW(),
-  updated_at        TIMESTAMP DEFAULT NOW()
+  id                      UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id                 UUID UNIQUE NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  company_name            VARCHAR(255),
+  location                VARCHAR(255),
+  institution_type        VARCHAR(100),
+  verification_status     VARCHAR(20) NOT NULL DEFAULT 'unverified' CHECK (verification_status IN ('unverified', 'pending', 'verified', 'rejected')),
+  facility_license_number VARCHAR(100),
+  tin_number              VARCHAR(50),
+  license_document_url    TEXT,
+  verification_notes      TEXT,
+  verified_at             TIMESTAMPTZ,
+  created_at              TIMESTAMP DEFAULT NOW(),
+  updated_at              TIMESTAMP DEFAULT NOW()
 );
 
 -- Jobs table

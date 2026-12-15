@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Briefcase, Mail, MapPin, MessageSquare, Sparkle, Stethoscope } from "lucide-react";
+import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
 
 export function buildCandidateContactUrl(candidateId, candidateName, jobId) {
   const params = new URLSearchParams();
@@ -67,6 +68,10 @@ export default function CandidateCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <VerifiedBadge
+            status={candidate.verificationStatus ?? candidate.verification_status}
+            variant="professional"
+          />
           {candidate.hasApplied && (
             <span className="rounded-md bg-[#E8F0F7] px-2.5 py-1 text-xs font-bold text-[#142D4E]">
               Applied

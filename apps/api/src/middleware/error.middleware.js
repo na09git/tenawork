@@ -56,16 +56,28 @@ const sendErrorProd = (err, res) => {
 };
 
 // ----------------- Global Error Middleware -----------------
+const handleMulterError = (err) => {
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return new ApiError("Uploaded file must be 5MB or smaller", 400);
+  }
+  return new ApiError(err.message || "Invalid file upload", 400);
+};
+
 const globalErrorHandler = (err, req, res, next) => {
-  err.statusCode = Number(err.statusCode) || 500;
-  err.status = err.status || "error";
+  let activeErr = err;
+  if (activeErr?.name === "MulterError") {
+    activeErr = handleMulterError(activeErr);
+  }
+
+  activeErr.statusCode = Number(activeErr.statusCode) || 500;
+  activeErr.status = activeErr.status || "error";
 
   if (process.env.NODE_ENV === "development") {
-    sendErrorDev(err, res);
+    sendErrorDev(activeErr, res);
   } else {
-    let error = { ...err };
-    error.message = err.message;
-    error.name = err.name;
+    let error = { ...activeErr };
+    error.message = activeErr.message;
+    error.name = activeErr.name;
 
     if (error.name === "CastError") error = handleCastErrorDB(error);
     if (error.code === 11000) error = handleDuplicateFieldsDB(error);

@@ -5,6 +5,7 @@ import {
   Home,
   MessageSquare,
   Search,
+  ShieldCheck,
   Sparkle,
   User,
 } from "lucide-react";
@@ -22,6 +23,7 @@ export const PRO_LINKS = [
   { label: "Applications", to: "/pro/applications", icon: FileText },
   { label: "Messages", to: "/pro/messages", icon: MessageSquare },
   { label: "AI Match Tuning", to: "/pro/preferences", icon: Sparkle },
+  { label: "Verification", to: "/pro/verification", icon: ShieldCheck },
   { label: "Profile", to: "/pro/profile", icon: User }
 ];
 

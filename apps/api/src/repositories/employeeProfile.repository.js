@@ -296,6 +296,7 @@ const findCompleteCandidateById = async (candidateUserId) => {
               p.health_priorities,
               p.free_text,
               p.is_complete,
+              COALESCE(p.verification_status, 'unverified') AS verification_status,
               (p.professional_license IS NOT NULL AND TRIM(p.professional_license) <> '') AS has_license,
               u.role AS user_role,
               u.full_name,

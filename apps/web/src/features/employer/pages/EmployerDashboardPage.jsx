@@ -14,6 +14,7 @@ import EmptyState from "@/components/shared/EmptyState.jsx";
 import ErrorBanner from "@/components/shared/ErrorBanner.jsx";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton.jsx";
 import { useAuthStore } from "@/store/useAuthStore";
+import VerificationBanner from "@/features/verification/components/VerificationBanner.jsx";
 import ActiveJobRow from "../components/ActiveJobRow.jsx";
 import RecruitmentStats from "../components/RecruitmentStats.jsx";
 import useCandidateMatches from "../hooks/useCandidateMatches";
@@ -280,6 +281,8 @@ export default function EmployerDashboardPage() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="space-y-6 pb-8">
+        <VerificationBanner role="EMPLOYER" />
+
         {/* Elevated Workspace Header */}
         <motion.header
           initial={{ opacity: 0, y: 12 }}

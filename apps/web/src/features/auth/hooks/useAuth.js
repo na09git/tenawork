@@ -6,7 +6,12 @@ import { getSafeInternalPath } from "@/utils/safeRedirect";
 const ROLE_REDIRECTS = {
   EMPLOYEE: "/pro/dashboard",
   EMPLOYER: "/employer/dashboard",
-  ADMIN: "/admin/overview",
+  ADMIN: "/admin/verifications",
+};
+
+const ONBOARDING_REDIRECTS = {
+  EMPLOYEE: "/pro/onboarding",
+  EMPLOYER: "/employer/onboarding",
 };
 
 export function resolvePostAuthDestination(user, rawNext) {
@@ -22,6 +27,22 @@ export function resolvePostAuthDestination(user, rawNext) {
   }
 
   return safePath;
+}
+
+export function resolvePostRegistrationDestination(user, rawNext) {
+  const onboardingRoute = ONBOARDING_REDIRECTS[user?.role];
+  if (!onboardingRoute) return resolvePostAuthDestination(user, rawNext);
+
+  const safeNext = getSafeInternalPath(rawNext, "");
+  if (
+    safeNext &&
+    (user?.role === "EMPLOYEE" ||
+      (!safeNext.startsWith("/pro/") && safeNext !== "/pro"))
+  ) {
+    return `${onboardingRoute}?next=${encodeURIComponent(safeNext)}`;
+  }
+
+  return onboardingRoute;
 }
 
 export function useAuth() {
@@ -56,7 +77,7 @@ export function useAuth() {
     setError(null);
     try {
       const { user } = await registerUser(userData);
-      const destination = resolvePostAuthDestination(user, rawNext);
+      const destination = resolvePostRegistrationDestination(user, rawNext);
       navigate(destination, { replace: true });
     } catch (err) {
       const resData = err.response?.data;

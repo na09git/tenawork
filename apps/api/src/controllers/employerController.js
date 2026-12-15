@@ -46,6 +46,7 @@ const serializeCandidateDossier = (candidate, hasApplied) => ({
   culture: candidate.culture ?? null,
   health_priorities: filterKnownHealthPriorities(candidate.health_priorities),
   bio: candidate.free_text ?? null,
+  verification_status: candidate.verification_status || "unverified",
 });
 
 const getProfile = catchAsync(async (req, res) => {

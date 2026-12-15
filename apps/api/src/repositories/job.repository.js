@@ -45,7 +45,8 @@ const PUBLIC_JOB_COLUMNS = `
   j.is_active,
   j.created_at,
   j.updated_at,
-  ep.company_name
+  ep.company_name,
+  COALESCE(ep.verification_status, 'unverified') AS verification_status
 `;
 
 const findActiveById = async (jobId) => {

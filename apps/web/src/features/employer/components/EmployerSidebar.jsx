@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { Briefcase, Home, MessageSquare, Sparkle } from "lucide-react";
+import { Briefcase, Home, MessageSquare, ShieldCheck, Sparkle } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAuthStore } from "@/store/useAuthStore";
 import {
@@ -12,6 +12,7 @@ export const EMPLOYER_LINKS = [
   { label: "Job postings", to: "/employer/jobs", icon: Briefcase },
   { label: "AI matching", to: "/employer/matches", icon: Sparkle },
   { label: "Messages", to: "/employer/messages", icon: MessageSquare },
+  { label: "Verification", to: "/employer/verification", icon: ShieldCheck },
 ];
 
 const ITEM_CLASS =

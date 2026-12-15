@@ -98,6 +98,7 @@ const getJobApplicants = catchAsync(async (req, res, next) => {
     location: row.applicant_location || null,
     institution_type: row.applicant_institution_type || null,
     health_priorities: row.applicant_health_priorities || [],
+    verification_status: row.applicant_verification_status || "unverified",
     coverLetter: row.cover_letter,
     status: row.status,
     dateApplied: row.applied_at,

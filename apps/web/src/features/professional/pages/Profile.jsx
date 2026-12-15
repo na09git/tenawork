@@ -387,6 +387,24 @@ export default function ProProfile({ preferencesEditPath = "/pro/preferences" })
                 )}
             </section>
 
+            {/* Credential Verification shortcut */}
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E7EFF7] bg-white p-5">
+                <div>
+                    <h2 className="text-base font-bold text-[#142D4E]">
+                        Credential &amp; License Verification
+                    </h2>
+                    <p className="mt-0.5 text-sm text-slate-500">
+                        Verify your email and upload your EFDA or Regional Health Bureau practicing license to earn a Verified badge.
+                    </p>
+                </div>
+                <Link
+                    to="/pro/verification"
+                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-[#18A999] px-4 text-sm font-bold text-white transition hover:bg-[#0F8F82]"
+                >
+                    Manage Verification
+                </Link>
+            </section>
+
             {/* 3. Security / Password Settings */}
             <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
                 <h2 className="text-lg font-semibold text-slate-900">Change Password</h2>

@@ -11,6 +11,7 @@ import {
   Sparkle,
 } from "lucide-react";
 import { formatSalaryRange } from "@/utils/formatCurrency.js";
+import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
 import { buildCandidateContactUrl } from "./CandidateCard.jsx";
 
 function getInitials(name = "") {
@@ -106,6 +107,11 @@ export default function CandidateDossier({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <VerifiedBadge
+              status={candidate.verification_status ?? candidate.verificationStatus}
+              variant="professional"
+              size="md"
+            />
             {candidate.has_applied && (
               <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F0F7] px-2.5 py-1 text-xs font-bold text-[#142D4E]">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />

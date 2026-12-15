@@ -69,6 +69,14 @@ const forgotPasswordValidation = validate([
         .withMessage("Valid email is required")
         .normalizeEmail(),
 ]);
+
+const verifyEmailValidation = validate([
+    body("code")
+        .trim()
+        .matches(/^\d{6}$/)
+        .withMessage("A valid 6-digit verification code is required"),
+]);
+
 module.exports = {
     registerValidation,
     loginValidation,
@@ -76,4 +84,5 @@ module.exports = {
     updateMeValidation,
     resetPasswordValidation,
     forgotPasswordValidation,
+    verifyEmailValidation,
 };

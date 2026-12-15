@@ -13,6 +13,7 @@ export function getEmployerPageTitle(pathname = "") {
   if (pathname.startsWith("/employer/matches")) return "AI matching";
   if (pathname.startsWith("/employer/candidates/")) return "Candidate profile";
   if (pathname.startsWith("/employer/messages")) return "Messages";
+  if (pathname.startsWith("/employer/verification")) return "Verification";
   return "Overview";
 }
 
