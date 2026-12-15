@@ -42,7 +42,7 @@ export default function AppShell() {
           className={
             isMessagesPage
               ? "w-full flex-1 overflow-hidden"
-              : "mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8"
+              : "flex w-full min-w-0 flex-1 flex-col p-8"
           }
         >
           <Outlet />

@@ -56,22 +56,20 @@ export function StatusTimeline({ status, verifiedAt, notes }) {
           return (
             <li
               key={step.key}
-              className={`flex items-center gap-3 rounded-xl border p-3.5 ${
-                failedReview
-                  ? "border-red-200 bg-red-50"
-                  : completed
-                    ? "border-[#18A999]/35 bg-[#DDF5F0]/50"
-                    : "border-[#E7EFF7] bg-[#F5F8FC]/60"
-              }`}
+              className={`flex items-center gap-3 rounded-xl border p-3.5 ${failedReview
+                ? "border-red-200 bg-red-50"
+                : completed
+                  ? "border-[#18A999]/35 bg-[#DDF5F0]/50"
+                  : "border-[#E7EFF7] bg-[#F5F8FC]/60"
+                }`}
             >
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
-                  failedReview
-                    ? "bg-red-100 text-red-700"
-                    : completed
-                      ? "bg-[#18A999] text-white"
-                      : "bg-white text-slate-400"
-                }`}
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${failedReview
+                  ? "bg-red-100 text-red-700"
+                  : completed
+                    ? "bg-[#18A999] text-white"
+                    : "bg-white text-slate-400"
+                  }`}
               >
                 {failedReview ? (
                   <AlertTriangle className="h-4 w-4" aria-hidden="true" />

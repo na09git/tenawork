@@ -1,11 +1,12 @@
-
 import {
   createBrowserRouter,
   Navigate,
+  Outlet,
   useLocation,
   useParams,
 } from "react-router-dom";
 import RoleGuard from "@/components/shared/RoleGuard.jsx";
+import CookieConsent from "@/components/CookieConsent.jsx";
 import AppShell from "@/components/layout/AppShell.jsx";
 import PublicLayout from "@/components/layout/PublicLayout.jsx";
 import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
@@ -40,6 +41,15 @@ import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboar
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
 import AdminVerificationsPage from "@/features/admin/pages/AdminVerificationsPage.jsx";
 
+function RootLayout() {
+  return (
+    <>
+      <Outlet />
+      <CookieConsent />
+    </>
+  );
+}
+
 function RedirectProJobs() {
   const { search } = useLocation();
   return <Navigate to={`/jobs${search}`} replace />;
@@ -53,95 +63,99 @@ function RedirectProJobDetails() {
 
 export const router = createBrowserRouter([
   {
-    path: "/",
-    element: <LandingPage />,
-  },
-  {
-    element: <PublicLayout showFooter={false} />,
-    children: [
-      { path: "/jobs", element: <JobDiscoveryPage /> },
-      { path: "/jobs/:id", element: <JobDetailsPage /> },
-    ],
-  },
-  {
-    element: <PublicLayout />,
-    children: [
-      { path: "/terms", element: <TermsPage /> },
-      { path: "/privacy", element: <PrivacyPage /> },
-      { path: "/help", element: <HelpPage /> },
-    ],
-  },
-
-  { path: "/pro/jobs", element: <RedirectProJobs /> },
-  { path: "/pro/jobs/:id", element: <RedirectProJobDetails /> },
-  {
-    // Shared by both pages, so the card stays put while the forms animate
-    element: <AuthLayout />,
-    children: [
-      { path: "/login", element: <LoginForm /> },
-      { path: "/register", element: <RegisterForm /> },
-      { path: "/forgot-password", element: <ForgotPasswordPage /> },
-      { path: "/reset-password/:token", element: <ResetPasswordPage /> },
-    ],
-  },
-  {
-    element: <RoleGuard allowedRoles={["EMPLOYEE"]} />,
-    children: [
-      { path: "/pro/onboarding", element: <ProOnboardingPage /> },
-      {
-        path: "/pro",
-        element: <AppShell />,
-        children: [
-          { index: true, element: <Navigate to="dashboard" replace /> },
-          { path: "dashboard", element: <ProDashboardPage /> },
-          { path: 'profile', element: <ProProfile /> },
-          { path: "verification", element: <VerificationPage /> },
-          { path: "saved", element: <SavedJobsPage /> },
-          { path: "applications", element: <ApplicationsPage /> },
-          { path: "messages", element: <MessagesPage /> },
-          { path: "preferences", element: <PreferenceWizardPage /> },
-        ],
-      },
-    ],
-  },
-  {
-    element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
-    children: [
-      { path: "/employer/onboarding", element: <EmployerOnboardingPage /> },
-      {
-        path: "/employer",
-        element: <EmployerLayout />,
-        children: [
-          { index: true, element: <Navigate to="dashboard" replace /> },
-          { path: "dashboard", element: <EmployerDashboardPage /> },
-          { path: "jobs", element: <ActiveJobsPage /> },
-          { path: "jobs/new", element: <PostJobPage /> },
-          { path: "jobs/:id/edit", element: <EditJobPage /> },
-          { path: "jobs/:id/applications", element: <JobApplicantsPage /> },
-          { path: "matches", element: <CandidateMatchingPage /> },
-          { path: "candidates/:id", element: <CandidateProfilePage /> },
-          { path: "messages", element: <MessagesPage /> },
-          { path: "verification", element: <VerificationPage /> },
-          { path: "profile", element: <EmployerProfilePage /> },
-        ],
-      },
-    ],
-  },
-  {
-    element: <RoleGuard allowedRoles={["ADMIN"]} />,
+    element: <RootLayout />,
     children: [
       {
-        path: "/admin",
-        element: <AdminLayout />,
+        path: "/",
+        element: <LandingPage />,
+      },
+      {
+        element: <PublicLayout showFooter={false} />,
         children: [
-          { index: true, element: <Navigate to="verifications" replace /> },
-          { path: "verifications", element: <AdminVerificationsPage /> },
+          { path: "/jobs", element: <JobDiscoveryPage /> },
+          { path: "/jobs/:id", element: <JobDetailsPage /> },
         ],
       },
+      {
+        element: <PublicLayout />,
+        children: [
+          { path: "/terms", element: <TermsPage /> },
+          { path: "/privacy", element: <PrivacyPage /> },
+          { path: "/help", element: <HelpPage /> },
+        ],
+      },
+      { path: "/pro/jobs", element: <RedirectProJobs /> },
+      { path: "/pro/jobs/:id", element: <RedirectProJobDetails /> },
+      {
+        // Shared by both pages, so the card stays put while the forms animate
+        element: <AuthLayout />,
+        children: [
+          { path: "/login", element: <LoginForm /> },
+          { path: "/register", element: <RegisterForm /> },
+          { path: "/forgot-password", element: <ForgotPasswordPage /> },
+          { path: "/reset-password/:token", element: <ResetPasswordPage /> },
+        ],
+      },
+      {
+        element: <RoleGuard allowedRoles={["EMPLOYEE"]} />,
+        children: [
+          { path: "/pro/onboarding", element: <ProOnboardingPage /> },
+          {
+            path: "/pro",
+            element: <AppShell />,
+            children: [
+              { index: true, element: <Navigate to="dashboard" replace /> },
+              { path: "dashboard", element: <ProDashboardPage /> },
+              { path: "profile", element: <ProProfile /> },
+              { path: "verification", element: <VerificationPage /> },
+              { path: "saved", element: <SavedJobsPage /> },
+              { path: "applications", element: <ApplicationsPage /> },
+              { path: "messages", element: <MessagesPage /> },
+              { path: "preferences", element: <PreferenceWizardPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
+        children: [
+          { path: "/employer/onboarding", element: <EmployerOnboardingPage /> },
+          {
+            path: "/employer",
+            element: <EmployerLayout />,
+            children: [
+              { index: true, element: <Navigate to="dashboard" replace /> },
+              { path: "dashboard", element: <EmployerDashboardPage /> },
+              { path: "jobs", element: <ActiveJobsPage /> },
+              { path: "jobs/new", element: <PostJobPage /> },
+              { path: "jobs/:id/edit", element: <EditJobPage /> },
+              { path: "jobs/:id/applications", element: <JobApplicantsPage /> },
+              { path: "matches", element: <CandidateMatchingPage /> },
+              { path: "candidates/:id", element: <CandidateProfilePage /> },
+              { path: "messages", element: <MessagesPage /> },
+              { path: "verification", element: <VerificationPage /> },
+              { path: "profile", element: <EmployerProfilePage /> },
+            ],
+          },
+        ],
+      },
+      {
+        element: <RoleGuard allowedRoles={["ADMIN"]} />,
+        children: [
+          {
+            path: "/admin",
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <Navigate to="verifications" replace /> },
+              { path: "verifications", element: <AdminVerificationsPage /> },
+            ],
+          },
+        ],
+      },
+      {
+        path: "*",
+        element: <Navigate to="/" replace />,
+      },
     ],
-  },
-  {
-    path: "*",
-    element: <Navigate to="/" replace />,
   },
 ]);
