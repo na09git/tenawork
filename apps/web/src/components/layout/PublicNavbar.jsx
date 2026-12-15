@@ -53,10 +53,10 @@ export function resolveNavbarAuthState({
   const userLabel = isLoggedIn
     ? isEmployer
       ? employerProfile?.company_name?.trim() ||
-        user?.company_name?.trim() ||
-        user?.full_name ||
-        user?.email ||
-        ""
+      user?.company_name?.trim() ||
+      user?.full_name ||
+      user?.email ||
+      ""
       : user?.full_name || user?.email || ""
     : "";
 
@@ -130,14 +130,6 @@ export function PublicNavbarAuthActions({
 
     return (
       <>
-        {userLabel && (
-          <span
-            title={userLabel}
-            className="max-w-[180px] truncate rounded-full bg-[#F5F8FC] px-3 py-1.5 text-xs font-semibold text-[#142D4E]"
-          >
-            {userLabel}
-          </span>
-        )}
         {dashboardTo && (
           <Link
             to={dashboardTo}
