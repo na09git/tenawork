@@ -1,6 +1,11 @@
 import { Link } from "react-router-dom";
 
-export default function ProfileStrengthBar({ value = null }) {
+export default function ProfileStrengthBar({
+  value = null,
+  to = "/pro/preferences",
+  label = "Profile strength",
+  ariaLabelPrefix = "Profile strength",
+}) {
   const hasValue =
     value !== null && value !== undefined && !Number.isNaN(Number(value));
   const percent = hasValue
@@ -9,17 +14,17 @@ export default function ProfileStrengthBar({ value = null }) {
 
   return (
     <Link
-      to="/pro/preferences"
+      to={to}
       aria-label={
         hasValue
-          ? `Profile strength ${percent}%. Update your preferences`
-          : "Profile strength not available. Update your preferences"
+          ? `${ariaLabelPrefix} ${percent}%. Update details`
+          : `${ariaLabelPrefix} not available. Update details`
       }
       className="flex items-center gap-3 rounded-lg border border-[#E7EFF7] px-3 py-1.5 transition hover:border-[#18A999]"
     >
       <span className="hidden md:block">
         <span className="block text-[11px] font-medium text-slate-500">
-          Profile strength
+          {label}
         </span>
         <span className="mt-1 block h-1.5 w-28 overflow-hidden rounded-full bg-[#E8F0F7]">
           {hasValue && (

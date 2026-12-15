@@ -3,8 +3,8 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LogOut, X } from "lucide-react";
 import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
+import Topbar from "@/components/layout/Topbar.jsx";
 import EmployerSidebar from "./EmployerSidebar.jsx";
-import EmployerTopbar from "./EmployerTopbar.jsx";
 
 export default function EmployerLayout() {
   const navigate = useNavigate();
@@ -120,7 +120,7 @@ export default function EmployerLayout() {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <EmployerTopbar onMenuOpen={() => setMenuOpen(true)} />
+        <Topbar onMenuOpen={() => setMenuOpen(true)} />
 
         {/* Increased max-width from max-w-7xl (1280px) to max-w-[1600px] */}
         <main

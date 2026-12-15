@@ -25,7 +25,7 @@ import SavedJobsPage from "@/features/professional/pages/SavedJobsPage.jsx";
 import ApplicationsPage from "@/features/professional/pages/ApplicationsPage.jsx";
 import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
 import ProProfile from "@/features/professional/pages/Profile";
-import EmployerLayout from "@/features/employer/components/EmployerLayout.jsx";
+import EmployerLayout from "@/components/layout/EmployerLayout.jsx";
 import EmployerDashboardPage from "@/features/employer/pages/EmployerDashboardPage.jsx";
 import ActiveJobsPage from "@/features/employer/pages/ActiveJobsPage.jsx";
 import JobApplicantsPage from "@/features/employer/pages/JobApplicantsPage.jsx";
