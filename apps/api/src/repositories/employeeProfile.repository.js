@@ -1,4 +1,7 @@
 const { query } = require("../config/db");
+const {
+  normalizeTaxonomyValues,
+} = require("../services/taxonomyNormalization.service");
 const ApiError = require("../utils/apiError");
 
 const REQUIRED_PROFILE_FIELDS = [
@@ -118,7 +121,7 @@ const upsertByUserId = async (userId, rawProfileData = {}) => {
     profileData.highestQualification,
     existing.highest_qualification,
   );
-  const clinicalSpecialty = mergeScalar(
+  let clinicalSpecialty = mergeScalar(
     profileData.clinicalSpecialty,
     existing.clinical_specialty,
   );
@@ -126,7 +129,7 @@ const upsertByUserId = async (userId, rawProfileData = {}) => {
     profileData.yearsExperience,
     existing.years_experience,
   );
-  const professionalLicense = mergeScalar(
+  let professionalLicense = mergeScalar(
     profileData.professionalLicense,
     existing.professional_license,
   );
@@ -151,7 +154,15 @@ const upsertByUserId = async (userId, rawProfileData = {}) => {
     profileData.institutionType,
     existing.institution_type,
   );
-  const languages = mergeArray(profileData.languages, existing.languages);
+  let languages = mergeArray(profileData.languages, existing.languages);
+  const normalizedTax = await normalizeTaxonomyValues({
+    specialty: clinicalSpecialty,
+    licenseType: professionalLicense,
+    languages,
+  });
+  clinicalSpecialty = normalizedTax.specialty;
+  professionalLicense = normalizedTax.licenseType;
+  languages = normalizedTax.languages;
   const culture = mergeScalar(profileData.culture, existing.culture);
   const healthPriorities = mergeArray(
     profileData.healthPriorities,

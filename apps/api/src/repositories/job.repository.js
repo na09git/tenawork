@@ -1,4 +1,7 @@
 const { query } = require("../config/db");
+const {
+  normalizeTaxonomyValues,
+} = require("../services/taxonomyNormalization.service");
 
 const UPDATABLE_FIELDS = {
   title: "title",
@@ -321,6 +324,11 @@ const create = async (employerId, jobData) => {
       ? Number(coordinates[1])
       : null;
 
+  const normalizedTax = Array.isArray(languages)
+    ? await normalizeTaxonomyValues({ languages })
+    : { languages };
+  const normalizedLanguages = normalizedTax.languages;
+
   const result = await query(
     `INSERT INTO jobs
        (employer_id, title, location, city, lng, lat, work_type, work_mode, salary_min, salary_max,
@@ -339,7 +347,7 @@ const create = async (employerId, jobData) => {
       salaryMin,
       salaryMax,
       institutionType,
-      languages,
+      normalizedLanguages,
       culture,
       healthPriorities,
       description,
@@ -349,18 +357,32 @@ const create = async (employerId, jobData) => {
 };
 
 const updateById = async (jobId, updates) => {
+  const normalizedUpdates = { ...updates };
+  if (Array.isArray(normalizedUpdates.languages)) {
+    const normalizedTax = await normalizeTaxonomyValues({
+      languages: normalizedUpdates.languages,
+    });
+    normalizedUpdates.languages = normalizedTax.languages;
+  }
+
   const params = [];
   const setClauses = [];
 
-  for (const [key, value] of Object.entries(updates)) {
+  for (const [key, value] of Object.entries(normalizedUpdates)) {
     if (UPDATABLE_FIELDS[key]) {
       params.push(value);
       setClauses.push(`${UPDATABLE_FIELDS[key]} = $${params.length}`);
     }
   }
 
-  if (Array.isArray(updates.coordinates) && updates.coordinates.length === 2) {
-    params.push(Number(updates.coordinates[0]), Number(updates.coordinates[1]));
+  if (
+    Array.isArray(normalizedUpdates.coordinates) &&
+    normalizedUpdates.coordinates.length === 2
+  ) {
+    params.push(
+      Number(normalizedUpdates.coordinates[0]),
+      Number(normalizedUpdates.coordinates[1]),
+    );
     setClauses.push(`lng = $${params.length - 1}, lat = $${params.length}`);
   }
 

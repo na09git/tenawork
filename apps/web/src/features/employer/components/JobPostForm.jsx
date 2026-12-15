@@ -19,10 +19,14 @@ import {
   DEFAULT_CITY_OPTIONS,
   HEALTH_PRIORITY_OPTIONS,
   INSTITUTION_TYPE_OPTIONS,
-  LANGUAGE_OPTIONS,
   WORK_MODE_OPTIONS,
   WORK_TYPE_OPTIONS,
 } from "@/features/professional/constants/preferenceOptions.js";
+import {
+  buildMultiSelectOptionsWithLegacy,
+  canonicalizeTaxonomyList,
+  useTaxonomy,
+} from "@/hooks/useTaxonomy.js";
 import { formatSalaryRange } from "@/utils/formatCurrency.js";
 
 const CONTROL_CLASS =
@@ -367,6 +371,27 @@ export default function JobPostForm({
       setValues(buildInitialJobFormState(initialJob));
     }
   }, [initialJob?.id]);
+
+  const {
+    terms: languageTerms,
+    options: languageNames,
+    isFallback: languageFallback,
+  } = useTaxonomy("language");
+
+  useEffect(() => {
+    if (languageFallback || !Array.isArray(values.languages) || values.languages.length === 0) {
+      return;
+    }
+    const canonicalized = canonicalizeTaxonomyList(values.languages, languageTerms);
+    if (JSON.stringify(canonicalized) !== JSON.stringify(values.languages)) {
+      setValues((prev) => ({ ...prev, languages: canonicalized }));
+    }
+  }, [languageFallback, languageTerms, values.languages]);
+
+  const languageOptions = useMemo(
+    () => buildMultiSelectOptionsWithLegacy(languageNames, values.languages),
+    [languageNames, values.languages],
+  );
 
   const cityOptions = useMemo(() => {
     const list = [...DEFAULT_CITY_OPTIONS];
@@ -1096,16 +1121,33 @@ export default function JobPostForm({
                 Languages
               </legend>
               <div className="flex flex-wrap gap-2">
-                {LANGUAGE_OPTIONS.map((lang) => {
-                  const selected = values.languages.includes(lang);
+                {languageOptions.map((opt) => {
+                  const selected = values.languages.some(
+                    (l) => l.toLowerCase() === opt.value.toLowerCase(),
+                  );
                   return (
                     <motion.button
-                      key={lang}
+                      key={opt.value}
                       type="button"
                       disabled={isBusy}
                       aria-pressed={selected}
                       whileTap={{ scale: 0.96 }}
-                      onClick={() => toggleMultiValue("languages", lang)}
+                      onClick={() => {
+                        setValues((prev) => {
+                          const has = prev.languages.some(
+                            (l) => l.toLowerCase() === opt.value.toLowerCase(),
+                          );
+                          const next = has
+                            ? prev.languages.filter(
+                                (l) => l.toLowerCase() !== opt.value.toLowerCase(),
+                              )
+                            : canonicalizeTaxonomyList(
+                                [...prev.languages, opt.value],
+                                languageTerms,
+                              );
+                          return { ...prev, languages: next };
+                        });
+                      }}
                       className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 ${selected
                           ? "border-[#18A999] bg-[#DDF5F0] text-[#0F6E64] shadow-2xs"
                           : "border-[#E7EFF7] bg-white text-[#142D4E] hover:border-[#18A999]/60 hover:bg-[#F5F8FC]"
@@ -1117,7 +1159,7 @@ export default function JobPostForm({
                           aria-hidden="true"
                         />
                       )}
-                      {lang}
+                      {opt.label}
                     </motion.button>
                   );
                 })}

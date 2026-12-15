@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { DEFAULT_CITY_OPTIONS } from "../../constants/preferenceOptions";
 import {
-  DEFAULT_CITY_OPTIONS,
-  LANGUAGE_OPTIONS,
-} from "../../constants/preferenceOptions";
+  buildMultiSelectOptionsWithLegacy,
+  canonicalizeTaxonomyList,
+  useTaxonomy,
+} from "@/hooks/useTaxonomy.js";
 import { useWizardStore } from "@/store/useWizardStore";
 
 const CONTROL_BASE =
@@ -37,6 +39,11 @@ export default function StepLocationLangs({
 
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef(null);
+  const {
+    terms: languageTerms,
+    options: languageNames,
+    isFallback: languageFallback,
+  } = useTaxonomy("language");
 
   useEffect(() => {
     if (!langOpen) return;
@@ -62,12 +69,32 @@ export default function StepLocationLangs({
     ]),
   );
 
-  const selectedLanguages = Array.isArray(languages) ? languages : [];
+  const selectedLanguages = useMemo(
+    () => (Array.isArray(languages) ? languages : []),
+    [languages],
+  );
+
+  // Canonicalize synonyms / merged names and de-duplicate when live taxonomy loads
+  useEffect(() => {
+    if (languageFallback || selectedLanguages.length === 0) return;
+    const canonicalized = canonicalizeTaxonomyList(selectedLanguages, languageTerms);
+    if (JSON.stringify(canonicalized) !== JSON.stringify(selectedLanguages)) {
+      updateFields({ languages: canonicalized });
+    }
+  }, [languageFallback, languageTerms, selectedLanguages, updateFields]);
+
+  const languageOptions = useMemo(
+    () => buildMultiSelectOptionsWithLegacy(languageNames, selectedLanguages),
+    [languageNames, selectedLanguages],
+  );
 
   function toggleLanguage(lang) {
-    const next = selectedLanguages.includes(lang)
-      ? selectedLanguages.filter((item) => item !== lang)
-      : [...selectedLanguages, lang];
+    const exists = selectedLanguages.some(
+      (item) => item.toLowerCase() === lang.toLowerCase(),
+    );
+    const next = exists
+      ? selectedLanguages.filter((item) => item.toLowerCase() !== lang.toLowerCase())
+      : canonicalizeTaxonomyList([...selectedLanguages, lang], languageTerms);
     updateFields({ languages: next });
     if (next.length > 0) {
       onClearError?.("languages");
@@ -174,20 +201,22 @@ export default function StepLocationLangs({
             aria-label="Languages"
             className="absolute z-20 mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white p-2 shadow-lg sm:w-80"
           >
-            {LANGUAGE_OPTIONS.map((lang) => {
-              const checked = selectedLanguages.includes(lang);
+            {languageOptions.map((opt) => {
+              const checked = selectedLanguages.some(
+                (item) => item.toLowerCase() === opt.value.toLowerCase(),
+              );
               return (
                 <label
-                  key={lang}
+                  key={opt.value}
                   className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-[#142D4E] hover:bg-[#F5F8FC]"
                 >
                   <input
                     type="checkbox"
                     checked={checked}
-                    onChange={() => toggleLanguage(lang)}
+                    onChange={() => toggleLanguage(opt.value)}
                     className="accent-[#0F766E]"
                   />
-                  <span>{lang}</span>
+                  <span>{opt.label}</span>
                 </label>
               );
             })}

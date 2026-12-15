@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,12 +10,9 @@ import {
 } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import {
-  CLINICAL_SPECIALTY_OPTIONS,
   DEFAULT_CITY_OPTIONS,
   HEALTH_PRIORITY_OPTIONS,
   INSTITUTION_TYPE_OPTIONS,
-  LANGUAGE_OPTIONS,
-  LICENSE_OPTIONS,
   PROFESSION_OPTIONS,
   QUALIFICATION_OPTIONS,
   SHIFT_OPTIONS,
@@ -23,6 +20,13 @@ import {
   WORK_TYPE_OPTIONS,
   YEARS_EXPERIENCE_OPTIONS,
 } from "@/features/professional/constants/preferenceOptions.js";
+import {
+  buildMultiSelectOptionsWithLegacy,
+  buildSelectOptionsWithLegacy,
+  canonicalizeTaxonomyList,
+  canonicalizeTaxonomyValue,
+  useTaxonomy,
+} from "@/hooks/useTaxonomy.js";
 import { getErrorMessage } from "@/services/apiClient.js";
 import { updateEmployeeProfile } from "@/services/employeeService.js";
 import { submitVerificationDocuments } from "@/services/verificationService.js";
@@ -72,6 +76,59 @@ export default function ProOnboardingPage() {
   const [licenseExpiryDate, setLicenseExpiryDate] = useState("");
   const [licenseFile, setLicenseFile] = useState(null);
   const [degreeFile, setDegreeFile] = useState(null);
+
+  const {
+    terms: specialtyTerms,
+    options: specialtyNames,
+    isFallback: specialtyFallback,
+  } = useTaxonomy("specialty");
+  const {
+    terms: licenseTerms,
+    options: licenseNames,
+    isFallback: licenseFallback,
+  } = useTaxonomy("license_type");
+  const {
+    terms: languageTerms,
+    options: languageNames,
+    isFallback: languageFallback,
+  } = useTaxonomy("language");
+
+  useEffect(() => {
+    if (specialtyFallback || !clinicalSpecialty) return;
+    const canonical = canonicalizeTaxonomyValue(clinicalSpecialty, specialtyTerms);
+    if (canonical && canonical !== clinicalSpecialty) {
+      setClinicalSpecialty(canonical);
+    }
+  }, [specialtyFallback, specialtyTerms, clinicalSpecialty]);
+
+  useEffect(() => {
+    if (licenseFallback || !professionalLicense) return;
+    const canonical = canonicalizeTaxonomyValue(professionalLicense, licenseTerms);
+    if (canonical && canonical !== professionalLicense) {
+      setProfessionalLicense(canonical);
+    }
+  }, [licenseFallback, licenseTerms, professionalLicense]);
+
+  useEffect(() => {
+    if (languageFallback || languages.length === 0) return;
+    const canonicalized = canonicalizeTaxonomyList(languages, languageTerms);
+    if (JSON.stringify(canonicalized) !== JSON.stringify(languages)) {
+      setLanguages(canonicalized);
+    }
+  }, [languageFallback, languageTerms, languages]);
+
+  const specialtyOptions = useMemo(
+    () => buildSelectOptionsWithLegacy(specialtyNames, clinicalSpecialty),
+    [specialtyNames, clinicalSpecialty],
+  );
+  const licenseOptions = useMemo(
+    () => buildSelectOptionsWithLegacy(licenseNames, professionalLicense),
+    [licenseNames, professionalLicense],
+  );
+  const languageOptions = useMemo(
+    () => buildMultiSelectOptionsWithLegacy(languageNames, languages),
+    [languageNames, languages],
+  );
 
   function toggleArrayValue(list, setter, item) {
     if (list.includes(item)) {
@@ -345,9 +402,9 @@ export default function ProOnboardingPage() {
                   className={INPUT_CLASS}
                 >
                   <option value="">Select specialty</option>
-                  {CLINICAL_SPECIALTY_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
+                  {specialtyOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
@@ -390,9 +447,9 @@ export default function ProOnboardingPage() {
                 className={INPUT_CLASS}
               >
                 <option value="">Select license status</option>
-                {LICENSE_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt}
+                {licenseOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
                   </option>
                 ))}
               </select>
@@ -577,14 +634,28 @@ export default function ProOnboardingPage() {
                 Languages *
               </span>
               <div className="flex flex-wrap gap-2">
-                {LANGUAGE_OPTIONS.map((lang) => {
-                  const selected = languages.includes(lang);
+                {languageOptions.map((opt) => {
+                  const selected = languages.some(
+                    (v) => v.toLowerCase() === opt.value.toLowerCase(),
+                  );
                   return (
                     <button
-                      key={lang}
+                      key={opt.value}
                       type="button"
                       onClick={() =>
-                        toggleArrayValue(languages, setLanguages, lang)
+                        setLanguages((prev) => {
+                          const has = prev.some(
+                            (v) => v.toLowerCase() === opt.value.toLowerCase(),
+                          );
+                          return has
+                            ? prev.filter(
+                                (v) => v.toLowerCase() !== opt.value.toLowerCase(),
+                              )
+                            : canonicalizeTaxonomyList(
+                                [...prev, opt.value],
+                                languageTerms,
+                              );
+                        })
                       }
                       aria-pressed={selected}
                       className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
@@ -593,7 +664,7 @@ export default function ProOnboardingPage() {
                           : "border-[#E7EFF7] bg-white text-slate-600 hover:border-[#18A999]"
                       }`}
                     >
-                      {lang}
+                      {opt.label}
                     </button>
                   );
                 })}

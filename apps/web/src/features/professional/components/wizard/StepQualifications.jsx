@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
   CERTIFICATION_OPTIONS,
-  CLINICAL_SPECIALTY_OPTIONS,
-  LICENSE_OPTIONS,
   PROFESSION_OPTIONS,
   QUALIFICATION_OPTIONS,
   YEARS_EXPERIENCE_OPTIONS,
 } from "../../constants/preferenceOptions";
+import {
+  buildSelectOptionsWithLegacy,
+  canonicalizeTaxonomyValue,
+  useTaxonomy,
+} from "@/hooks/useTaxonomy.js";
 import { useWizardStore } from "@/store/useWizardStore";
 
 const SELECT_BASE =
@@ -36,6 +39,49 @@ export default function StepQualifications({
   const [errors, setErrors] = useState({});
   const [certOpen, setCertOpen] = useState(false);
   const certRef = useRef(null);
+
+  const {
+    terms: specialtyTerms,
+    options: specialtyNames,
+    isFallback: specialtyFallback,
+  } = useTaxonomy("specialty");
+  const {
+    terms: licenseTerms,
+    options: licenseNames,
+    isFallback: licenseFallback,
+  } = useTaxonomy("license_type");
+
+  // Canonicalize persisted draft / existing profile synonyms & merged terms to active canonical names
+  useEffect(() => {
+    if (specialtyFallback || !values.clinicalSpecialty) return;
+    const canonical = canonicalizeTaxonomyValue(
+      values.clinicalSpecialty,
+      specialtyTerms,
+    );
+    if (canonical && canonical !== values.clinicalSpecialty) {
+      updateFields({ clinicalSpecialty: canonical });
+    }
+  }, [specialtyFallback, specialtyTerms, values.clinicalSpecialty, updateFields]);
+
+  useEffect(() => {
+    if (licenseFallback || !values.professionalLicense) return;
+    const canonical = canonicalizeTaxonomyValue(
+      values.professionalLicense,
+      licenseTerms,
+    );
+    if (canonical && canonical !== values.professionalLicense) {
+      updateFields({ professionalLicense: canonical });
+    }
+  }, [licenseFallback, licenseTerms, values.professionalLicense, updateFields]);
+
+  const specialtyOptions = useMemo(
+    () => buildSelectOptionsWithLegacy(specialtyNames, values.clinicalSpecialty),
+    [specialtyNames, values.clinicalSpecialty],
+  );
+  const licenseOptions = useMemo(
+    () => buildSelectOptionsWithLegacy(licenseNames, values.professionalLicense),
+    [licenseNames, values.professionalLicense],
+  );
 
   useEffect(() => {
     if (!certOpen) return;
@@ -219,9 +265,9 @@ export default function StepQualifications({
             className={`${SELECT_BASE} ${errors.clinicalSpecialty ? SELECT_ERROR : SELECT_VALID}`}
           >
             <option value="">Select specialty</option>
-            {CLINICAL_SPECIALTY_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
+            {specialtyOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -295,9 +341,9 @@ export default function StepQualifications({
             className={`${SELECT_BASE} ${errors.professionalLicense ? SELECT_ERROR : SELECT_VALID}`}
           >
             <option value="">Select license status</option>
-            {LICENSE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
+            {licenseOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
