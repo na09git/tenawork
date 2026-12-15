@@ -20,6 +20,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
 const { generalLimiter } = require("./middleware/rateLimit.middleware");
+const { getAllowedOrigins, normalizeOrigin } = require("./utils/corsConfig");
 
 const app = express();
 
@@ -30,11 +31,23 @@ app.use(
   }),
 );
 
-// 2. CORS (Allow cookies/credentials from your frontend)
+// 2. CORS (Allow cookies/credentials from explicit origin allowlist only; no wildcard)
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    origin(origin, callback) {
+      // Allow same-origin or server-to-server requests without an Origin header;
+      // cookie-authenticated endpoints enforce Origin/Referer separately via requireCsrfAndOrigin.
+      if (!origin) return callback(null, true);
+      const allowedOrigins = getAllowedOrigins();
+      const normalized = normalizeOrigin(origin);
+      if (normalized && allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new ApiError("Forbidden: Origin not allowed by CORS", 403));
+    },
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
   }),
 );
 

@@ -4,7 +4,7 @@ const rateLimit = require("express-rate-limit");
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: process.env.NODE_ENV === "production" ? 600 : 1000, // Accommodates SPA navigation and polling
-  standardHeaders: "draft-7", // Sends RateLimit-* headers to the client
+  standardHeaders: "draft-7",
   legacyHeaders: false,
   message: {
     success: false,
@@ -12,10 +12,12 @@ const generalLimiter = rateLimit({
   },
 });
 
-// 2. Strict limiter for login/register routes (e.g., 10 attempts per 15 mins)
+// 2. Strict limiter for login/register routes (10 attempts per 15 mins)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
   message: {
     success: false,
     error: "Too many login attempts, please try again after 15 minutes.",
@@ -34,4 +36,21 @@ const forgotPasswordLimiter = rateLimit({
   },
 });
 
-module.exports = { generalLimiter, authLimiter, forgotPasswordLimiter };
+// 4. Rate limiter for session refresh calls (allows normal multi-tab reloads, blocks abuse)
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many session refresh requests, please try again shortly.",
+  },
+});
+
+module.exports = {
+  generalLimiter,
+  authLimiter,
+  forgotPasswordLimiter,
+  refreshLimiter,
+};

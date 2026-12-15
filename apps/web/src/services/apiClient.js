@@ -1,13 +1,21 @@
 import axios from "axios";
 import { useAuthStore } from "../store/useAuthStore.js";
 
+export const CSRF_HEADER_NAME = "X-Requested-With";
+export const CSRF_HEADER_VALUE = "tenawork-web";
+
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
-  headers: { "Content-Type": "application/json" },
+  withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+    [CSRF_HEADER_NAME]: CSRF_HEADER_VALUE,
+  },
 });
 
 let isRefreshing = false;
 let failedQueue = [];
+let inFlightRefreshPromise = null;
 
 const processQueue = (error, token = null) => {
   failedQueue.forEach((prom) => {
@@ -17,21 +25,58 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
-function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem("tenawork.user") || "null");
-  } catch {
-    return null;
-  }
+export function getNormalizedBaseUrl() {
+  return (api.defaults.baseURL || "/api/v1").replace(/\/+$/, "");
 }
 
-// Attach accessToken to every request
+export async function refreshAccessToken() {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
+  }
+
+  const baseURL = getNormalizedBaseUrl();
+  inFlightRefreshPromise = axios
+    .post(
+      `${baseURL}/auth/refresh`,
+      {},
+      {
+        withCredentials: true,
+        headers: {
+          "Content-Type": "application/json",
+          [CSRF_HEADER_NAME]: CSRF_HEADER_VALUE,
+        },
+      },
+    )
+    .then((res) => {
+      const payload = res.data?.data ?? res.data;
+      const newAccessToken = payload?.accessToken;
+      const nextUser = payload?.user ?? useAuthStore.getState().user;
+
+      if (!newAccessToken) {
+        throw new Error("Refresh endpoint did not return a new accessToken");
+      }
+
+      useAuthStore.getState().setAuth(nextUser, newAccessToken);
+      api.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
+
+      return { accessToken: newAccessToken, user: nextUser };
+    })
+    .finally(() => {
+      inFlightRefreshPromise = null;
+    });
+
+  return inFlightRefreshPromise;
+}
+
+// Attach in-memory accessToken to every request
 api.interceptors.request.use((config) => {
-  const token =
-    localStorage.getItem("tenawork.accessToken") ||
-    useAuthStore.getState().token;
+  const token = useAuthStore.getState().token;
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+  config.withCredentials = true;
+  if (!config.headers[CSRF_HEADER_NAME]) {
+    config.headers[CSRF_HEADER_NAME] = CSRF_HEADER_VALUE;
   }
   return config;
 });
@@ -42,7 +87,11 @@ export function isPublicPathname(pathname = "") {
     pathname === "/jobs" ||
     pathname.startsWith("/jobs/") ||
     pathname === "/login" ||
-    pathname === "/register"
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/terms" ||
+    pathname === "/privacy" ||
+    pathname === "/help"
   );
 }
 
@@ -76,45 +125,7 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const refreshToken =
-          localStorage.getItem("tenawork.refreshToken") ||
-          useAuthStore.getState().refreshToken;
-        if (!refreshToken) {
-          throw new Error("No refresh token available");
-        }
-
-        // Normalize baseURL and call /api/v1/auth/refresh with refreshToken in JSON body
-        const baseURL = (api.defaults.baseURL || "/api/v1").replace(
-          /\/+$/,
-          "",
-        );
-        const res = await axios.post(`${baseURL}/auth/refresh`, {
-          refreshToken,
-        });
-
-        const payload = res.data?.data ?? res.data;
-        const newAccessToken = payload?.accessToken;
-        const newRefreshToken = payload?.refreshToken;
-
-        if (!newAccessToken) {
-          throw new Error("Refresh endpoint did not return a new accessToken");
-        }
-
-        localStorage.setItem("tenawork.accessToken", newAccessToken);
-        if (newRefreshToken) {
-          localStorage.setItem("tenawork.refreshToken", newRefreshToken);
-        }
-
-        const currentUser = useAuthStore.getState().user ?? getStoredUser();
-        useAuthStore
-          .getState()
-          .setAuth(
-            currentUser,
-            newAccessToken,
-            newRefreshToken || refreshToken,
-          );
-
-        api.defaults.headers.common.Authorization = `Bearer ${newAccessToken}`;
+        const { accessToken: newAccessToken } = await refreshAccessToken();
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
         processQueue(null, newAccessToken);
@@ -125,7 +136,10 @@ api.interceptors.response.use(
         delete api.defaults.headers.common.Authorization;
         useAuthStore.getState().logout();
 
-        if (!isPublicPathname(window.location.pathname)) {
+        if (
+          typeof window !== "undefined" &&
+          !isPublicPathname(window.location.pathname)
+        ) {
           window.location.href = "/login";
         }
         return Promise.reject(refreshError);

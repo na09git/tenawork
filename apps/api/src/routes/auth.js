@@ -15,7 +15,6 @@ const {
 const {
   registerValidation,
   loginValidation,
-  refreshValidation,
   updateMeValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
@@ -24,7 +23,11 @@ const {
 const {
   authLimiter,
   forgotPasswordLimiter,
+  refreshLimiter,
 } = require("../middleware/rateLimit.middleware");
+const {
+  requireCsrfAndOrigin,
+} = require("../middleware/csrfProtection.middleware");
 const { requireAuth } = require("../middleware/auth.middleware");
 
 const router = express.Router();
@@ -32,8 +35,8 @@ const router = express.Router();
 // Public auth routes
 router.post("/register", authLimiter, registerValidation, register);
 router.post("/login", authLimiter, loginValidation, login);
-router.post("/refresh", refreshValidation, refresh);
-router.post("/logout", logout);
+router.post("/refresh", refreshLimiter, requireCsrfAndOrigin, refresh);
+router.post("/logout", requireCsrfAndOrigin, logout);
 
 router.post(
   "/forgot-password",

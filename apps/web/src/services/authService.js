@@ -1,47 +1,36 @@
-import api, { responseData } from "./apiClient.js";
+import api, {
+  CSRF_HEADER_NAME,
+  CSRF_HEADER_VALUE,
+  refreshAccessToken,
+  responseData,
+} from "./apiClient.js";
 import { useAuthStore } from "../store/useAuthStore.js";
+
+let startupInitPromise = null;
 
 function saveSession(payload) {
   const data = payload?.data || payload;
 
-  if (data?.accessToken) {
-    localStorage.setItem("tenawork.accessToken", data.accessToken);
-  }
-
-  if (data?.refreshToken) {
-    localStorage.setItem("tenawork.refreshToken", data.refreshToken);
-  }
-
-  if (data?.user) {
-    localStorage.setItem("tenawork.user", JSON.stringify(data.user));
-  }
-
   if (data?.user && data?.accessToken) {
-    localStorage.setItem("tenawork.hasSignedIn", "true");
-    useAuthStore
-      .getState()
-      .setAuth(data.user, data.accessToken, data.refreshToken);
+    useAuthStore.getState().setAuth(data.user, data.accessToken);
+    api.defaults.headers.common.Authorization = `Bearer ${data.accessToken}`;
   }
 
   return data;
 }
 
 export async function loginUser(credentials) {
-  const res = await api.post("/auth/login", credentials);
+  const res = await api.post("/auth/login", credentials, {
+    withCredentials: true,
+  });
   return saveSession(responseData(res));
 }
 
 export async function registerUser(userData) {
-  const res = await api.post("/auth/register", userData);
+  const res = await api.post("/auth/register", userData, {
+    withCredentials: true,
+  });
   return saveSession(responseData(res));
-}
-
-export function getSession() {
-  try {
-    return JSON.parse(localStorage.getItem("tenawork.user") || "null");
-  } catch {
-    return null;
-  }
 }
 
 export async function requestPasswordReset(email) {
@@ -49,13 +38,59 @@ export async function requestPasswordReset(email) {
   return responseData(res);
 }
 
+/**
+ * Deduplicated startup session bootstrap.
+ * Skips /auth/refresh for first-time visitors (no `tenawork.hasSignedIn` flag)
+ * to avoid unnecessary 401s on initial page load.
+ */
+export async function initializeAuth() {
+  const state = useAuthStore.getState();
+  if (state.authInitialized) {
+    return state.user;
+  }
+
+  if (startupInitPromise) {
+    return startupInitPromise;
+  }
+
+  const hasSignedIn =
+    typeof localStorage !== "undefined" &&
+    localStorage.getItem("tenawork.hasSignedIn") === "true";
+
+  if (!hasSignedIn) {
+    useAuthStore.getState().setAuthInitialized(true);
+    return null;
+  }
+
+  startupInitPromise = refreshAccessToken()
+    .then(({ user }) => user)
+    .catch(() => {
+      delete api.defaults.headers.common.Authorization;
+      useAuthStore.getState().logout();
+      return null;
+    });
+
+  return startupInitPromise;
+}
+
+export function getSession() {
+  return useAuthStore.getState().user;
+}
+
 export async function signOut() {
   try {
-    const refreshToken = localStorage.getItem("tenawork.refreshToken");
-    await api.post("/auth/logout", { refreshToken });
+    await api.post(
+      "/auth/logout",
+      {},
+      {
+        withCredentials: true,
+        headers: { [CSRF_HEADER_NAME]: CSRF_HEADER_VALUE },
+      },
+    );
   } catch {
-    // Ignore error if token already expired
+    // Ignore errors when cookie/session is already expired
   } finally {
+    delete api.defaults.headers.common.Authorization;
     useAuthStore.getState().logout();
   }
 }

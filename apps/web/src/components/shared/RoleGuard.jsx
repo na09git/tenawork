@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthStore } from "../../store/useAuthStore";
 
@@ -8,12 +9,28 @@ const ROLE_HOME_ROUTES = {
 };
 
 export default function RoleGuard({ allowedRoles = [] }) {
-  const { user, isAuthenticated } = useAuthStore();
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const authInitialized = useAuthStore((s) => s.authInitialized);
   const location = useLocation();
-  const authenticated =
-    typeof isAuthenticated === "function" ? isAuthenticated() : isAuthenticated;
 
-  if (!authenticated || !user) {
+  if (!authInitialized) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen flex-col items-center justify-center gap-3 bg-[#F5F8FC] text-[#142D4E]"
+      >
+        <Loader2 className="h-7 w-7 animate-spin text-[#18A999]" aria-hidden="true" />
+        <p className="text-sm font-semibold text-slate-600">
+          Restoring your session...
+        </p>
+      </div>
+    );
+  }
+
+  const authenticated = Boolean(token && user);
+  if (!authenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

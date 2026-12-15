@@ -3,10 +3,16 @@ const crypto = require("crypto");
 const multer = require("multer");
 const fs = require("fs");
 const User = require("../repositories/user.repository");
+const RefreshToken = require("../repositories/refreshToken.repository");
 const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
 const {
-  generateTokens,
+  REFRESH_COOKIE_NAME,
+  REFRESH_MAX_AGE_MS,
+  generateAccessToken,
+  generateRefreshToken,
+  setRefreshCookie,
+  clearRefreshCookie,
   verifyToken,
   generateResetToken,
 } = require("../utils/generateTokens");
@@ -48,6 +54,29 @@ const upload = multer({
 
 const uploadUserPhoto = upload.single("photo");
 
+const issueSessionForUser = async (user, res) => {
+  // Opportunistically purge expired or old revoked rows
+  await RefreshToken.purgeExpiredOrStale().catch(() => {});
+
+  const familyId = crypto.randomUUID();
+  const jti = crypto.randomUUID();
+  const tokenUser = { id: user.id, email: user.email, role: user.role };
+  const accessToken = generateAccessToken(tokenUser);
+  const refreshToken = generateRefreshToken(tokenUser, { jti, familyId });
+  const expiresAt = new Date(Date.now() + REFRESH_MAX_AGE_MS);
+
+  await RefreshToken.createToken({
+    id: jti,
+    userId: user.id,
+    familyId,
+    rawToken: refreshToken,
+    expiresAt,
+  });
+
+  setRefreshCookie(res, refreshToken);
+  return { accessToken };
+};
+
 const register = catchAsync(async (req, res, next) => {
   const { full_name, email, password, role } = req.body;
 
@@ -82,14 +111,11 @@ const register = catchAsync(async (req, res, next) => {
   });
 
   delete user.password;
-  const tokens = generateTokens(
-    { id: user.id, email: user.email, role: user.role },
-    res,
-  );
+  const { accessToken } = await issueSessionForUser(user, res);
 
   res.status(201).json({
     success: true,
-    data: { ...tokens, user },
+    data: { accessToken, user },
   });
 });
 
@@ -107,51 +133,87 @@ const login = catchAsync(async (req, res, next) => {
   }
 
   delete user.password;
-  const tokens = generateTokens(
-    { id: user.id, email: user.email, role: user.role },
-    res,
-  );
+  const { accessToken } = await issueSessionForUser(user, res);
 
   res.json({
     success: true,
-    data: { ...tokens, user },
+    data: { accessToken, user },
   });
 });
 
 const refresh = catchAsync(async (req, res, next) => {
-  const { refreshToken } = req.body;
-  if (!refreshToken) {
+  const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
+  if (!rawToken) {
+    clearRefreshCookie(res);
     return next(new ApiError("Refresh token required", 401));
   }
 
-  const decoded = verifyToken(refreshToken, process.env.JWT_REFRESH_SECRET);
-  if (!decoded) {
+  const decoded = verifyToken(rawToken, process.env.JWT_REFRESH_SECRET);
+  if (!decoded?.id || !decoded?.jti) {
+    clearRefreshCookie(res);
     return next(new ApiError("Invalid or expired refresh token", 401));
   }
 
   const user = await User.findById(decoded.id);
   if (!user) {
+    clearRefreshCookie(res);
     return next(new ApiError("User no longer exists", 401));
   }
+  delete user.password;
 
-  const { accessToken, refreshToken: newRefreshToken } = generateTokens(
-    { id: user.id, email: user.email, role: user.role },
-    res,
-  );
+  const tokenUser = { id: user.id, email: user.email, role: user.role };
+  const rotation = await RefreshToken.consumeOrRotate({
+    jti: decoded.jti,
+    rawToken,
+    mintReplacement: async ({ familyId }) => {
+      const newJti = crypto.randomUUID();
+      const newToken = generateRefreshToken(tokenUser, {
+        jti: newJti,
+        familyId,
+      });
+      return {
+        newJti,
+        newToken,
+        expiresAt: new Date(Date.now() + REFRESH_MAX_AGE_MS),
+      };
+    },
+  });
+
+  if (rotation.status === "invalid") {
+    clearRefreshCookie(res);
+    return next(new ApiError(rotation.reason || "Invalid refresh token", 401));
+  }
+
+  if (rotation.status === "reuse_detected") {
+    clearRefreshCookie(res);
+    return next(
+      new ApiError("Refresh token reuse detected. Please sign in again.", 401),
+    );
+  }
+
+  const accessToken = generateAccessToken(tokenUser);
+  if (rotation.status === "rotated") {
+    setRefreshCookie(res, rotation.newToken);
+  }
 
   res.json({
     success: true,
-    data: { accessToken, refreshToken: newRefreshToken },
+    data: { accessToken, user },
   });
 });
 
 const logout = catchAsync(async (req, res) => {
-  res.clearCookie("jwt", {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-  });
+  const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
+  if (rawToken) {
+    try {
+      await RefreshToken.revokeFamilyByToken(rawToken);
+    } catch {
+      // Clear cookies even if DB lookup/revocation fails
+    }
+  }
+
+  clearRefreshCookie(res);
   res.json({ success: true, message: "Logged out successfully" });
 });
 

@@ -4,12 +4,6 @@ const extractToken = (req) => {
     const token = header.split(" ")[1]?.trim();
     if (token) return token;
   }
-  if (req.cookies?.jwt) {
-    return req.cookies.jwt;
-  }
-  if (req.cookies?.token) {
-    return req.cookies.token;
-  }
   return null;
 };
 

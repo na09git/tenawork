@@ -6,84 +6,93 @@ import { useSavedJobsStore } from "./useSavedJobsStore.js";
 import { useVerificationStore } from "./useVerificationStore.js";
 import { useWizardStore } from "./useWizardStore.js";
 
-function getStoredUser() {
+const LEGACY_STORAGE_KEYS = [
+  "tenawork.accessToken",
+  "tenawork.refreshToken",
+  "tenawork.user",
+  "tenawork-auth",
+];
+
+export function clearLegacyAuthStorage() {
   try {
-    return JSON.parse(localStorage.getItem("tenawork.user") || "null");
+    if (typeof localStorage === "undefined") return;
+    for (const key of LEGACY_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
   } catch {
-    return null;
+    // Ignore storage access errors in restricted contexts
   }
 }
 
-export const useAuthStore = create((set, get) => ({
-  // Hydrates synchronously on page refresh (never null on first render if logged in)
-  user: getStoredUser(),
-  token: localStorage.getItem("tenawork.accessToken") || null,
-  refreshToken: localStorage.getItem("tenawork.refreshToken") || null,
-  isLoading: false,
+function markHasSignedIn() {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("tenawork.hasSignedIn", "true");
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
-  // Actions
-  setAuth: (user, token, refreshToken) => {
+function resetDomainStores() {
+  useWizardStore.getState().reset();
+  useProfileStore.getState().reset();
+  useSavedJobsStore.getState().reset();
+  useMessagingStore.getState().reset();
+  useVerificationStore.getState().reset();
+  useEmployerProfileStore.getState().reset();
+}
+
+// Clear any tokens left behind in localStorage from earlier builds on first load
+clearLegacyAuthStorage();
+
+export const useAuthStore = create((set, get) => ({
+  // Kept strictly in memory (never read/written to localStorage)
+  user: null,
+  token: null,
+  isLoading: false,
+  authInitialized: false,
+
+  setAuth: (user, token) => {
     const previousUserId = get().user?.id;
     if (previousUserId && user?.id && previousUserId !== user.id) {
-      useWizardStore.getState().reset();
-      useProfileStore.getState().reset();
-      useSavedJobsStore.getState().reset();
-      useMessagingStore.getState().reset();
-      useVerificationStore.getState().reset();
-      useEmployerProfileStore.getState().reset();
+      resetDomainStores();
     }
-    if (token) localStorage.setItem("tenawork.accessToken", token);
-    if (refreshToken)
-      localStorage.setItem("tenawork.refreshToken", refreshToken);
+
+    clearLegacyAuthStorage();
     if (user) {
-      localStorage.setItem("tenawork.user", JSON.stringify(user));
-      localStorage.setItem("tenawork.hasSignedIn", "true");
+      markHasSignedIn();
     }
 
     set({
       user: user ?? get().user,
       token: token ?? get().token,
-      refreshToken: refreshToken ?? get().refreshToken,
       isLoading: false,
+      authInitialized: true,
     });
   },
 
+  setAuthInitialized: (authInitialized = true) => set({ authInitialized }),
+
   updateUser: (partialUser) =>
-    set((state) => {
-      const updated = state.user ? { ...state.user, ...partialUser } : null;
-      if (updated) {
-        localStorage.setItem("tenawork.user", JSON.stringify(updated));
-      }
-      return { user: updated };
-    }),
+    set((state) => ({
+      user: state.user ? { ...state.user, ...partialUser } : null,
+    })),
 
   logout: () => {
-    localStorage.removeItem("tenawork.accessToken");
-    localStorage.removeItem("tenawork.refreshToken");
-    localStorage.removeItem("tenawork.user");
-    localStorage.removeItem("tenawork-auth"); // Clean up old persist key if present
-    useWizardStore.getState().reset();
-    useProfileStore.getState().reset();
-    useSavedJobsStore.getState().reset();
-    useMessagingStore.getState().reset();
-    useVerificationStore.getState().reset();
-    useEmployerProfileStore.getState().reset();
+    clearLegacyAuthStorage();
+    resetDomainStores();
     set({
       user: null,
       token: null,
-      refreshToken: null,
       isLoading: false,
+      authInitialized: true,
     });
   },
 
   setLoading: (isLoading) => set({ isLoading }),
 
-  // Helper getters
-  isAuthenticated: () => {
-    const token = get().token || localStorage.getItem("tenawork.accessToken");
-    const user = get().user || getStoredUser();
-    return Boolean(token && user);
-  },
+  isAuthenticated: () => Boolean(get().token && get().user),
 
   hasRole: (role) => get().user?.role === role,
 }));
