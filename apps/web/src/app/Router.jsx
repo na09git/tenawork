@@ -100,6 +100,7 @@ export const router = createBrowserRouter([
         element: <RoleGuard allowedRoles={["EMPLOYEE"]} />,
         children: [
           { path: "/pro/onboarding", element: <ProOnboardingPage /> },
+          { path: "/pro/messages", element: <MessagesPage /> },
           {
             path: "/pro",
             element: <AppShell />,
@@ -110,7 +111,6 @@ export const router = createBrowserRouter([
               { path: "verification", element: <VerificationPage /> },
               { path: "saved", element: <SavedJobsPage /> },
               { path: "applications", element: <ApplicationsPage /> },
-              { path: "messages", element: <MessagesPage /> },
               { path: "preferences", element: <PreferenceWizardPage /> },
             ],
           },
@@ -120,6 +120,7 @@ export const router = createBrowserRouter([
         element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
         children: [
           { path: "/employer/onboarding", element: <EmployerOnboardingPage /> },
+          { path: "/employer/messages", element: <MessagesPage /> },
           {
             path: "/employer",
             element: <EmployerLayout />,
@@ -132,7 +133,6 @@ export const router = createBrowserRouter([
               { path: "jobs/:id/applications", element: <JobApplicantsPage /> },
               { path: "matches", element: <CandidateMatchingPage /> },
               { path: "candidates/:id", element: <CandidateProfilePage /> },
-              { path: "messages", element: <MessagesPage /> },
               { path: "verification", element: <VerificationPage /> },
               { path: "profile", element: <EmployerProfilePage /> },
             ],

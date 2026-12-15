@@ -10,7 +10,9 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
   // Only employees receive the professional workspace sidebar.
   const isEmployee = user?.role === "EMPLOYEE";
-  const isMessagesPage = pathname.startsWith("/pro/messages");
+  const isMessagesPage =
+    pathname.startsWith("/pro/messages") ||
+    pathname.startsWith("/employer/messages");
 
   return (
     <div className="flex min-h-screen bg-[#F5F8FC] text-[#142D4E]">
@@ -37,7 +39,8 @@ export default function AppShell() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onMenuOpen={() => setMenuOpen(true)} />
+
+        {!isMessagesPage && <Topbar onMenuOpen={() => setMenuOpen(true)} />}
         <main
           className={
             isMessagesPage
