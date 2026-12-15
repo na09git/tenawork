@@ -123,17 +123,30 @@ const findByValidResetToken = async (userId, token) => {
   return result.rows[0] || null;
 };
 
-// Sets the new password and clears the token so it can only be used once
-const updatePassword = async (userId, hashedPassword) => {
-  await query(
+// Sets the new password and clears the reset token atomically so it is single-use
+const updatePassword = async (
+  userId,
+  hashedPassword,
+  expectedTokenHash = null,
+) => {
+  const params = [hashedPassword, userId];
+  let tokenCondition = "";
+  if (expectedTokenHash) {
+    params.push(expectedTokenHash);
+    tokenCondition = ` AND password_reset_token = $3 AND password_reset_token_expiry > NOW()`;
+  }
+
+  const result = await query(
     `UPDATE users
      SET password = $1,
          password_reset_token = NULL,
          password_reset_token_expiry = NULL,
          updated_at = NOW()
-     WHERE id = $2`,
-    [hashedPassword, userId],
+     WHERE id = $2${tokenCondition}
+     RETURNING id`,
+    params,
   );
+  return result.rows[0] || null;
 };
 
 // ---- Email verification OTP ----

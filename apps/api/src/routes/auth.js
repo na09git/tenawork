@@ -44,7 +44,12 @@ router.post(
   forgotPasswordValidation,
   forgotPassword,
 );
-router.post("/reset-password/:token", resetPasswordValidation, resetPassword);
+router.post(
+  "/reset-password/:token",
+  authLimiter,
+  resetPasswordValidation,
+  resetPassword,
+);
 
 // Protected user routes
 router.get("/me", requireAuth, getMe);

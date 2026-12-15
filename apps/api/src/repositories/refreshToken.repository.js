@@ -165,6 +165,16 @@ const revokeFamilyByToken = async (rawToken) => {
   );
 };
 
+const revokeAllForUser = async (userId) => {
+  if (!userId) return;
+  await query(
+    `UPDATE refresh_tokens
+     SET revoked_at = COALESCE(revoked_at, NOW()), replaced_by_id = NULL
+     WHERE user_id = $1 AND revoked_at IS NULL`,
+    [userId],
+  );
+};
+
 module.exports = {
   ROTATION_GRACE_WINDOW_MS,
   hashToken,
@@ -172,4 +182,5 @@ module.exports = {
   purgeExpiredOrStale,
   consumeOrRotate,
   revokeFamilyByToken,
+  revokeAllForUser,
 };

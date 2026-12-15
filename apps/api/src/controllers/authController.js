@@ -315,7 +315,7 @@ const forgotPassword = catchAsync(async (req, res, next) => {
 
 const resetPassword = catchAsync(async (req, res, next) => {
   const { token } = req.params;
-  const { password } = req.body;
+  const { password, passwordConfirm } = req.body;
 
   if (!password) {
     return next(new ApiError("Password is required", 400));
@@ -325,21 +325,37 @@ const resetPassword = catchAsync(async (req, res, next) => {
     return next(new ApiError("Password must be at least 8 characters", 400));
   }
 
+  if (passwordConfirm !== undefined && passwordConfirm !== password) {
+    return next(new ApiError("Passwords do not match", 400));
+  }
+
   const decoded = verifyToken(token, process.env.JWT_SECRET);
-  if (!decoded) {
-    return next(new ApiError("Invalid or expired reset token", 401));
+  if (
+    !decoded?.id ||
+    (decoded.purpose && decoded.purpose !== "password_reset")
+  ) {
+    return next(new ApiError("Invalid or expired password reset link", 400));
   }
 
   const tokenHash = hashResetToken(token);
   const user = await User.findByValidResetToken(decoded.id, tokenHash);
   if (!user) {
-    return next(new ApiError("Invalid or expired reset token", 401));
+    return next(new ApiError("Invalid or expired password reset link", 400));
   }
 
   const hashedPassword = await bcrypt.hash(password, 12);
-  await User.updatePassword(user.id, hashedPassword);
+  const updated = await User.updatePassword(user.id, hashedPassword, tokenHash);
+  if (!updated) {
+    return next(new ApiError("Invalid or expired password reset link", 400));
+  }
 
-  res.json({ success: true, message: "Password reset successful" });
+  // Revoke all active refresh token families so every existing session is logged out
+  await RefreshToken.revokeAllForUser(user.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Password reset successful. You can now sign in.",
+  });
 });
 
 const OTP_TTL_MS = 15 * 60 * 1000;

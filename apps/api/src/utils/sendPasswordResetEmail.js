@@ -17,10 +17,10 @@ function createPasswordResetMailer() {
       return { delivered: true, provider: providerName };
     }
 
-    // Never log reset links, user emails, or raw reset tokens in production or test logs
+    // Log the full reset URL ONLY in local development (never log user emails or tokens in production/test)
     if (process.env.NODE_ENV === "development") {
       console.info(
-        `[DEV MAIL STUB] Password reset flow triggered via ${providerName}; link expires in ${expiresInMinutes}m (reset URL length: ${resetUrl.length}).`,
+        `[DEV MAIL] Password reset link (expires in ${expiresInMinutes}m): ${resetUrl}`,
       );
     }
 

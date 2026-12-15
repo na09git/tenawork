@@ -89,6 +89,8 @@ export function isPublicPathname(pathname = "") {
     pathname === "/login" ||
     pathname === "/register" ||
     pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname.startsWith("/reset-password/") ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
     pathname === "/help"

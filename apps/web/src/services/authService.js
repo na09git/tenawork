@@ -38,6 +38,14 @@ export async function requestPasswordReset(email) {
   return responseData(res);
 }
 
+export async function confirmPasswordReset(token, { password, passwordConfirm }) {
+  const res = await api.post(
+    `/auth/reset-password/${encodeURIComponent(token)}`,
+    { password, passwordConfirm },
+  );
+  return responseData(res);
+}
+
 /**
  * Deduplicated startup session bootstrap.
  * Skips /auth/refresh for first-time visitors (no `tenawork.hasSignedIn` flag)

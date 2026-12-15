@@ -77,7 +77,7 @@ const verifyToken = (token, secret) => {
 };
 
 const generateResetToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, {
+  jwt.sign({ id, purpose: "password_reset" }, process.env.JWT_SECRET, {
     expiresIn: "15m",
   });
 

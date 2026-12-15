@@ -13,6 +13,7 @@ import LandingPage from "@/features/landing/LandingPage.jsx";
 import LoginForm from "@/features/auth/components/LoginForm.jsx";
 import RegisterForm from "@/features/auth/components/RegisterForm.jsx";
 import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage.jsx";
+import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage.jsx";
 import TermsPage from "@/features/public/pages/TermsPage.jsx";
 import PrivacyPage from "@/features/public/pages/PrivacyPage.jsx";
 import HelpPage from "@/features/public/pages/HelpPage.jsx";
@@ -80,6 +81,7 @@ export const router = createBrowserRouter([
       { path: "/login", element: <LoginForm /> },
       { path: "/register", element: <RegisterForm /> },
       { path: "/forgot-password", element: <ForgotPasswordPage /> },
+      { path: "/reset-password/:token", element: <ResetPasswordPage /> },
     ],
   },
   {
