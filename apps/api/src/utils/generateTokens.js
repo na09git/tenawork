@@ -35,4 +35,9 @@ const verifyToken = (token, secret) => {
   }
 };
 
-module.exports = { generateTokens, verifyToken };
+// i will do later nor for place holder
+const generateResetToken = (id) =>
+  jwt.sign({ id }, process.env.JWT_SECRET, {
+    expiresIn: "15m",
+  });
+module.exports = { generateTokens, verifyToken, generateResetToken };

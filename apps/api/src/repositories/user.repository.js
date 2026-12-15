@@ -1,5 +1,13 @@
 const { pool, query } = require("../config/db");
 
+const PUBLIC_COLUMNS = `id, email, full_name, role, photo, created_at, updated_at`;
+
+const UPDATABLE_FIELDS = {
+  full_name: "full_name",
+  email: "email",
+  photo: "photo",
+};
+
 const createWithProfile = async ({
   email,
   full_name,
@@ -11,9 +19,9 @@ const createWithProfile = async ({
     await client.query("BEGIN");
 
     const userResult = await client.query(
-      `INSERT INTO users (email, full_name, password, role) 
-       VALUES ($1, $2, $3, $4) 
-       RETURNING id, email, full_name, role, created_at, updated_at`,
+      `INSERT INTO users (email, full_name, password, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING ${PUBLIC_COLUMNS}`,
       [email, full_name, hashedPassword, role],
     );
     const user = userResult.rows[0];
@@ -40,21 +48,92 @@ const createWithProfile = async ({
   }
 };
 
+// Includes password (needed by login) but NOT the reset token columns
 const findByEmail = async (email) => {
-  const result = await query(`SELECT * FROM users WHERE email = $1`, [email]);
+  const result = await query(
+    `SELECT ${PUBLIC_COLUMNS}, password FROM users WHERE email = $1`,
+    [email],
+  );
   return result.rows[0] || null;
 };
 
 const findById = async (userId) => {
   const result = await query(
-    `SELECT id, email, full_name, role FROM users WHERE id = $1`,
+    `SELECT ${PUBLIC_COLUMNS} FROM users WHERE id = $1`,
     [userId],
   );
   return result.rows[0] || null;
+};
+
+const updateById = async (userId, updates) => {
+  const params = [];
+  const setClauses = [];
+
+  for (const [key, value] of Object.entries(updates)) {
+    if (UPDATABLE_FIELDS[key] && value !== undefined) {
+      params.push(value);
+      setClauses.push(`${UPDATABLE_FIELDS[key]} = $${params.length}`);
+    }
+  }
+
+  if (setClauses.length === 0) {
+    return findById(userId); // nothing to update, return current user instead of null
+  }
+
+  params.push(userId);
+  const result = await query(
+    `UPDATE users
+     SET ${setClauses.join(", ")}, updated_at = NOW()
+     WHERE id = $${params.length}
+     RETURNING ${PUBLIC_COLUMNS}`,
+    params,
+  );
+
+  return result.rows[0] || null;
+};
+
+// ---- Password reset ----
+
+const setResetToken = async (userId, token, expiry) => {
+  await query(
+    `UPDATE users
+     SET password_reset_token = $1, password_reset_token_expiry = $2
+     WHERE id = $3`,
+    [token, expiry, userId],
+  );
+};
+
+// Returns the user only if the token matches and has not expired
+const findByValidResetToken = async (userId, token) => {
+  const result = await query(
+    `SELECT ${PUBLIC_COLUMNS} FROM users
+     WHERE id = $1
+       AND password_reset_token = $2
+       AND password_reset_token_expiry > NOW()`,
+    [userId, token],
+  );
+  return result.rows[0] || null;
+};
+
+// Sets the new password and clears the token so it can only be used once
+const updatePassword = async (userId, hashedPassword) => {
+  await query(
+    `UPDATE users
+     SET password = $1,
+         password_reset_token = NULL,
+         password_reset_token_expiry = NULL,
+         updated_at = NOW()
+     WHERE id = $2`,
+    [hashedPassword, userId],
+  );
 };
 
 module.exports = {
   createWithProfile,
   findByEmail,
   findById,
+  updateById,
+  setResetToken,
+  findByValidResetToken,
+  updatePassword,
 };

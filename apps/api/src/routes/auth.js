@@ -1,50 +1,39 @@
 const express = require("express");
-const { body } = require("express-validator");
-const validate = require("../middleware/validate");
 const {
   register,
   login,
   refresh,
   logout,
+  updateMe,
+  getMe,
+  forgotPassword,
+  resetPassword,
+  uploadUserPhoto
 } = require("../controllers/authController");
+const {
+  registerValidation,
+  loginValidation,
+  refreshValidation,
+  updateMeValidation,
+  forgotPasswordValidation,
+  resetPasswordValidation,
+} = require("../validator/auth.validator");
 const { authLimiter } = require("../middleware/rateLimit.middleware");
+const { requireAuth } = require("../middleware/auth.middleware");
 
 const router = express.Router();
 
-router.post(
-  "/register",
-  authLimiter,
-  validate([
-    body("full_name").notEmpty().withMessage("Full name is required"),
-    body("email").isEmail().withMessage("Valid email is required"),
-    body("password")
-      .isLength({ min: 6 })
-      .withMessage("Password must be at least 6 characters"),
-    body("role")
-      .isIn(["EMPLOYEE", "EMPLOYER"])
-      .withMessage("Role must be EMPLOYEE or EMPLOYER"),
-  ]),
-  register,
-);
-
-router.post(
-  "/login",
-  authLimiter,
-  validate([
-    body("email").isEmail().withMessage("Valid email is required"),
-    body("password").notEmpty().withMessage("Password is required"),
-  ]),
-  login,
-);
-
-router.post(
-  "/refresh",
-  validate([
-    body("refreshToken").notEmpty().withMessage("Refresh token is required"),
-  ]),
-  refresh,
-);
-
+// Public auth routes
+router.post("/register", authLimiter, registerValidation, register);
+router.post("/login", authLimiter, loginValidation, login);
+router.post("/refresh", refreshValidation, refresh);
 router.post("/logout", logout);
+
+router.post("/forgot-password", forgotPasswordValidation, forgotPassword);
+router.post("/reset-password/:token", resetPasswordValidation, resetPassword);
+
+// Protected user routes
+router.get("/me", requireAuth, getMe);
+router.patch("/updateMe", requireAuth, authLimiter, uploadUserPhoto, updateMeValidation, updateMe);
 
 module.exports = router;

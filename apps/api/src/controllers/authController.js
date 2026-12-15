@@ -1,23 +1,89 @@
 const bcrypt = require("bcrypt");
+const multer = require("multer");
+const fs = require("fs");
 const User = require("../repositories/user.repository");
 const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
-const { generateTokens, verifyToken } = require("../utils/generateTokens");
+const {
+  generateTokens,
+  verifyToken,
+  generateResetToken,
+} = require("../utils/generateTokens");
+const sendPasswordResetEmail = require("../utils/sendPasswordResetEmail"); // adjust path/name to yours
+
+const UPLOAD_DIR = "public/uploads/";
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const ALLOWED_TYPES = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
+const multerStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, UPLOAD_DIR);
+  },
+  filename: (req, file, cb) => {
+    const ext = ALLOWED_TYPES[file.mimetype]; // use `file`, not `req.file`
+    cb(null, `user-${req.user.id}-${Date.now()}.${ext}`);
+  },
+});
+
+const fileFilter = (req, file, cb) => {
+  if (ALLOWED_TYPES[file.mimetype]) {
+    cb(null, true);
+  } else {
+    cb(new ApiError("Only JPEG, PNG or WebP images are allowed", 400), false);
+  }
+};
+
+const upload = multer({
+  storage: multerStorage,
+  fileFilter,
+  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
+});
+
+const uploadUserPhoto = upload.single("photo");
 
 const register = catchAsync(async (req, res, next) => {
   const { full_name, email, password, role } = req.body;
+
+  if (!full_name || !email || !password) {
+    return next(
+      new ApiError("Full name, email, and password are required", 400),
+    );
+  }
+
+  if (password.length < 8) {
+    return next(new ApiError("Password must be at least 8 characters", 400));
+  }
+
   if (!["EMPLOYEE", "EMPLOYER"].includes(role)) {
     return next(new ApiError("Role must be EMPLOYEE or EMPLOYER", 400));
   }
+
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const existingUser = await User.findByEmail(normalizedEmail);
+  if (existingUser) {
+    return next(new ApiError("Email is already registered", 409));
+  }
+
   const hashedPassword = await bcrypt.hash(password, 12);
 
   const user = await User.createWithProfile({
-    email,
-    full_name,
+    email: normalizedEmail,
+    full_name: full_name.trim(),
     hashedPassword,
     role,
   });
-  const tokens = generateTokens(user, res);
+
+  delete user.password;
+  const tokens = generateTokens(
+    { id: user.id, email: user.email, role: user.role },
+    res,
+  );
 
   res.status(201).json({
     success: true,
@@ -32,14 +98,17 @@ const login = catchAsync(async (req, res, next) => {
     return next(new ApiError("Email and password are required", 400));
   }
 
-  const user = await User.findByEmail(email);
+  const user = await User.findByEmail(email.trim().toLowerCase());
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
     return next(new ApiError("Invalid credentials", 401));
   }
 
-  const tokens = generateTokens(user, res);
   delete user.password;
+  const tokens = generateTokens(
+    { id: user.id, email: user.email, role: user.role },
+    res,
+  );
 
   res.json({
     success: true,
@@ -58,21 +127,19 @@ const refresh = catchAsync(async (req, res, next) => {
     return next(new ApiError("Invalid or expired refresh token", 401));
   }
 
+  const user = await User.findById(decoded.id);
+  if (!user) {
+    return next(new ApiError("User no longer exists", 401));
+  }
+
   const { accessToken, refreshToken: newRefreshToken } = generateTokens(
-    {
-      id: decoded.id,
-      email: decoded.email,
-      role: decoded.role,
-    },
+    { id: user.id, email: user.email, role: user.role },
     res,
   );
 
   res.json({
     success: true,
-    data: {
-      accessToken,
-      refreshToken: newRefreshToken,
-    },
+    data: { accessToken, refreshToken: newRefreshToken },
   });
 });
 
@@ -83,10 +150,124 @@ const logout = catchAsync(async (req, res) => {
     secure: process.env.NODE_ENV === "production",
   });
 
+  res.json({ success: true, message: "Logged out successfully" });
+});
+
+const getMe = catchAsync(async (req, res, next) => {
+  const user = await User.findById(req.user.id);
+  if (!user) {
+    return next(new ApiError("User not found", 404));
+  }
+
+  delete user.password;
+
+  res.json({ success: true, data: user });
+});
+
+const updateMe = catchAsync(async (req, res, next) => {
+  const id = req.user.id;
+  const { full_name, email } = req.body;
+
+  const existingUser = await User.findById(id);
+  if (!existingUser) {
+    return next(new ApiError("User not found", 404));
+  }
+
+  const updates = {};
+
+  if (full_name) updates.full_name = full_name.trim();
+
+  if (email) {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (normalizedEmail !== existingUser.email) {
+      const emailTaken = await User.findByEmail(normalizedEmail);
+      if (emailTaken) {
+        if (req.file) fs.unlink(req.file.path, () => { }); // don't keep the upload
+        return next(new ApiError("Email is already in use", 409));
+      }
+    }
+    updates.email = normalizedEmail;
+  }
+
+  if (req.file) updates.photo = req.file.filename;
+
+  if (Object.keys(updates).length === 0) {
+    return next(new ApiError("Nothing to update", 400));
+  }
+
+  const updatedUser = await User.updateById(id, updates);
+
+  // Remove the old photo after the new one is saved
+  if (req.file && existingUser.photo) {
+    fs.unlink(`${UPLOAD_DIR}${existingUser.photo}`, () => { });
+  }
+
+  res.json({ success: true, data: updatedUser });
+});
+
+const forgotPassword = catchAsync(async (req, res, next) => {
+  const { email } = req.body;
+
+  if (!email) {
+    return next(new ApiError("Email is required", 400));
+  }
+
+  const user = await User.findByEmail(email.trim().toLowerCase());
+
+  if (user) {
+    const token = generateResetToken(user.id);
+
+    await User.setResetToken(
+      user.id,
+      token,
+      new Date(Date.now() + 15 * 60 * 1000),
+    );
+
+    await sendPasswordResetEmail(user.email, token);
+  }
+
   res.json({
     success: true,
-    message: "Logged out successfully",
+    message: "If that email is registered, a reset link has been sent",
   });
 });
 
-module.exports = { register, login, refresh, logout };
+const resetPassword = catchAsync(async (req, res, next) => {
+  const { token } = req.params;
+  const { password } = req.body;
+
+  if (!password) {
+    return next(new ApiError("Password is required", 400));
+  }
+
+  if (password.length < 8) {
+    return next(new ApiError("Password must be at least 8 characters", 400));
+  }
+
+  const decoded = verifyToken(token, process.env.JWT_SECRET);
+  if (!decoded) {
+    return next(new ApiError("Invalid or expired reset token", 401));
+  }
+
+  const user = await User.findByValidResetToken(decoded.id, token);
+  if (!user) {
+    return next(new ApiError("Invalid or expired reset token", 401));
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 12);
+  await User.updatePassword(user.id, hashedPassword);
+
+  res.json({ success: true, message: "Password reset successful" });
+});
+
+module.exports = {
+  register,
+  login,
+  refresh,
+  logout,
+  getMe,
+  updateMe,
+  forgotPassword,
+  resetPassword,
+  uploadUserPhoto
+};
