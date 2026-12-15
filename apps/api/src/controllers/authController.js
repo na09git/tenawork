@@ -269,7 +269,15 @@ const updateMe = catchAsync(async (req, res, next) => {
   res.json({ success: true, data: updatedUser });
 });
 
+const MIN_FORGOT_PASSWORD_MS = Number(
+  process.env.FORGOT_PASSWORD_MIN_MS || 80,
+);
+
+const hashResetToken = (rawToken) =>
+  crypto.createHash("sha256").update(String(rawToken)).digest("hex");
+
 const forgotPassword = catchAsync(async (req, res, next) => {
+  const startedAt = Date.now();
   const { email } = req.body;
 
   if (!email) {
@@ -279,15 +287,23 @@ const forgotPassword = catchAsync(async (req, res, next) => {
   const user = await User.findByEmail(email.trim().toLowerCase());
 
   if (user) {
-    const token = generateResetToken(user.id);
+    const rawToken = generateResetToken(user.id);
+    const tokenHash = hashResetToken(rawToken);
 
     await User.setResetToken(
       user.id,
-      token,
+      tokenHash,
       new Date(Date.now() + 15 * 60 * 1000),
     );
 
-    await sendPasswordResetEmail(user.email, token);
+    await sendPasswordResetEmail(user.email, rawToken);
+  }
+
+  const elapsed = Date.now() - startedAt;
+  if (elapsed < MIN_FORGOT_PASSWORD_MS) {
+    await new Promise((resolve) =>
+      setTimeout(resolve, MIN_FORGOT_PASSWORD_MS - elapsed),
+    );
   }
 
   res.status(200).json({
@@ -314,7 +330,8 @@ const resetPassword = catchAsync(async (req, res, next) => {
     return next(new ApiError("Invalid or expired reset token", 401));
   }
 
-  const user = await User.findByValidResetToken(decoded.id, token);
+  const tokenHash = hashResetToken(token);
+  const user = await User.findByValidResetToken(decoded.id, tokenHash);
   if (!user) {
     return next(new ApiError("Invalid or expired reset token", 401));
   }

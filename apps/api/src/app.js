@@ -24,6 +24,14 @@ const { getAllowedOrigins, normalizeOrigin } = require("./utils/corsConfig");
 
 const app = express();
 
+if (
+  ["1", "true", "yes"].includes(
+    String(process.env.TRUST_PROXY || "").trim().toLowerCase(),
+  )
+) {
+  app.set("trust proxy", 1);
+}
+
 // 1. Security HTTP headers
 app.use(
   helmet({

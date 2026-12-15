@@ -31,15 +31,16 @@ function NavItem({ item, className, onClick }) {
   );
 }
 
-export default function PublicNavbar() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const user = useAuthStore((s) => s.user);
-  const token = useAuthStore((s) => s.token);
-  const isLoggedIn = Boolean(user && token);
+export function resolveNavbarAuthState({
+  authInitialized = false,
+  user = null,
+  token = null,
+  employerProfile = null,
+} = {}) {
+  const isLoggedIn = Boolean(authInitialized && user && token);
   const isEmployee = isLoggedIn && user?.role === "EMPLOYEE";
   const isEmployer = isLoggedIn && user?.role === "EMPLOYER";
   const isAdmin = isLoggedIn && user?.role === "ADMIN";
-  const { profile: employerProfile } = useEmployerProfile();
 
   const dashboardTo = isEmployee
     ? "/pro/dashboard"
@@ -58,6 +59,169 @@ export default function PublicNavbar() {
         ""
       : user?.full_name || user?.email || ""
     : "";
+
+  return {
+    authInitialized: Boolean(authInitialized),
+    isLoggedIn,
+    isEmployee,
+    isEmployer,
+    isAdmin,
+    dashboardTo,
+    userLabel,
+  };
+}
+
+export function PublicNavbarAuthActions({
+  authInitialized,
+  isLoggedIn,
+  userLabel,
+  dashboardTo,
+  onLogout,
+  mobile = false,
+  onNavigate,
+}) {
+  if (!authInitialized) {
+    return mobile ? (
+      <div
+        aria-hidden="true"
+        data-testid="navbar-auth-loading"
+        className="h-11 w-full animate-pulse rounded-lg bg-[#F5F8FC]"
+      />
+    ) : (
+      <div
+        aria-hidden="true"
+        data-testid="navbar-auth-loading"
+        className="h-9 w-44 animate-pulse rounded-lg bg-[#F5F8FC]"
+      />
+    );
+  }
+
+  if (isLoggedIn) {
+    if (mobile) {
+      return (
+        <>
+          {userLabel && (
+            <p
+              title={userLabel}
+              className="truncate rounded-lg bg-[#F5F8FC] px-3.5 py-2.5 text-center text-xs font-semibold text-[#142D4E]"
+            >
+              {userLabel}
+            </p>
+          )}
+          {dashboardTo && (
+            <Link
+              to={dashboardTo}
+              onClick={onNavigate}
+              className="w-full rounded-lg bg-[#142D4E] py-3 text-center text-sm font-semibold text-white"
+            >
+              Dashboard
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#142D4E]"
+          >
+            Log out
+          </button>
+        </>
+      );
+    }
+
+    return (
+      <>
+        {userLabel && (
+          <span
+            title={userLabel}
+            className="max-w-[180px] truncate rounded-full bg-[#F5F8FC] px-3 py-1.5 text-xs font-semibold text-[#142D4E]"
+          >
+            {userLabel}
+          </span>
+        )}
+        {dashboardTo && (
+          <Link
+            to={dashboardTo}
+            className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#18a999]"
+          >
+            Dashboard
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={onLogout}
+          className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-red-300 hover:text-red-700"
+        >
+          Log out
+        </button>
+      </>
+    );
+  }
+
+  if (mobile) {
+    return (
+      <>
+        <Link
+          to="/login"
+          onClick={onNavigate}
+          className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
+        >
+          Log In
+        </Link>
+        <Link
+          to="/register?role=EMPLOYEE"
+          onClick={onNavigate}
+          className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
+        >
+          Sign Up as Clinician
+        </Link>
+        <Link
+          to="/register?role=EMPLOYER"
+          onClick={onNavigate}
+          className="w-full rounded-lg bg-[#18A999] py-3 text-center text-sm font-semibold text-white"
+        >
+          Hire Talent
+        </Link>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Link
+        to="/login"
+        className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
+      >
+        Log In
+      </Link>
+      <Link
+        to="/register?role=EMPLOYEE"
+        className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
+      >
+        Sign Up as Clinician
+      </Link>
+      <Link
+        to="/register?role=EMPLOYER"
+        className="rounded-lg bg-[#18A999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#142D4E]/90"
+      >
+        Hire Talent
+      </Link>
+    </>
+  );
+}
+
+export default function PublicNavbar() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const user = useAuthStore((s) => s.user);
+  const token = useAuthStore((s) => s.token);
+  const authInitialized = useAuthStore((s) => s.authInitialized);
+  const { profile: employerProfile } = useEmployerProfile();
+
+  const authState = resolveNavbarAuthState({
+    authInitialized,
+    user,
+    token,
+    employerProfile,
+  });
 
   const closeMenu = () => setMobileOpen(false);
 
@@ -106,54 +270,13 @@ export default function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
-          {isLoggedIn ? (
-            <>
-              {userLabel && (
-                <span
-                  title={userLabel}
-                  className="max-w-[180px] truncate rounded-full bg-[#F5F8FC] px-3 py-1.5 text-xs font-semibold text-[#142D4E]"
-                >
-                  {userLabel}
-                </span>
-              )}
-              {dashboardTo && (
-                <Link
-                  to={dashboardTo}
-                  className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#18a999]"
-                >
-                  Dashboard
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-red-300 hover:text-red-700"
-              >
-                Log out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                to="/login"
-                className="px-2 py-1.5 text-xs font-semibold text-[#243247] transition hover:text-[#18A999]"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/register?role=EMPLOYEE"
-                className="rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-semibold text-[#142D4E] transition hover:border-[#142D4E]/30 hover:bg-[#F5F8FC]"
-              >
-                Sign Up as Clinician
-              </Link>
-              <Link
-                to="/register?role=EMPLOYER"
-                className="rounded-lg bg-[#18A999] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#142D4E]/90"
-              >
-                Hire Talent
-              </Link>
-            </>
-          )}
+          <PublicNavbarAuthActions
+            authInitialized={authState.authInitialized}
+            isLoggedIn={authState.isLoggedIn}
+            userLabel={authState.userLabel}
+            dashboardTo={authState.dashboardTo}
+            onLogout={handleLogout}
+          />
         </div>
 
         {/* Hamburger that morphs into an X */}
@@ -212,58 +335,15 @@ export default function PublicNavbar() {
             </nav>
 
             <div className="mt-5 flex flex-col gap-3">
-              {isLoggedIn ? (
-                <>
-                  {userLabel && (
-                    <p
-                      title={userLabel}
-                      className="truncate rounded-lg bg-[#F5F8FC] px-3.5 py-2.5 text-center text-xs font-semibold text-[#142D4E]"
-                    >
-                      {userLabel}
-                    </p>
-                  )}
-                  {dashboardTo && (
-                    <Link
-                      to={dashboardTo}
-                      onClick={closeMenu}
-                      className="w-full rounded-lg bg-[#142D4E] py-3 text-center text-sm font-semibold text-white"
-                    >
-                      Dashboard
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#142D4E]"
-                  >
-                    Log out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/login"
-                    onClick={closeMenu}
-                    className="w-full rounded-lg border border-[#E7EFF7] py-3 text-center text-sm font-semibold text-[#243247]"
-                  >
-                    Log In
-                  </Link>
-                  <Link
-                    to="/register?role=EMPLOYEE"
-                    onClick={closeMenu}
-                    className="w-full rounded-lg bg-[#F5F8FC] py-3 text-center text-sm font-semibold text-[#142D4E]"
-                  >
-                    Sign Up as Clinician
-                  </Link>
-                  <Link
-                    to="/register?role=EMPLOYER"
-                    onClick={closeMenu}
-                    className="w-full rounded-lg bg-[#18A999] py-3 text-center text-sm font-semibold text-white"
-                  >
-                    Hire Talent
-                  </Link>
-                </>
-              )}
+              <PublicNavbarAuthActions
+                mobile
+                authInitialized={authState.authInitialized}
+                isLoggedIn={authState.isLoggedIn}
+                userLabel={authState.userLabel}
+                dashboardTo={authState.dashboardTo}
+                onLogout={handleLogout}
+                onNavigate={closeMenu}
+              />
             </div>
           </div>
         </div>

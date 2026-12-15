@@ -50,7 +50,7 @@ export default function LegalDocumentLayout({
         />
         <div>
           <p className="font-bold">
-            Draft placeholder policy — requires legal review before production launch
+            Placeholder copy — needs legal review before launch
           </p>
           <p className="mt-0.5 text-xs leading-relaxed text-amber-900 sm:text-sm">
             The sections below describe TenaWork&apos;s intended platform rules and data handling practices and must be reviewed and approved by legal counsel prior to public launch.
