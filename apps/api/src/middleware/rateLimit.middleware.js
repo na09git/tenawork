@@ -48,9 +48,22 @@ const refreshLimiter = rateLimit({
   },
 });
 
+// 5. Rate limiter for sensitive admin mutations (role edits, verification actions)
+const adminSensitiveLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many admin action requests, please slow down briefly.",
+  },
+});
+
 module.exports = {
   generalLimiter,
   authLimiter,
   forgotPasswordLimiter,
   refreshLimiter,
+  adminSensitiveLimiter,
 };

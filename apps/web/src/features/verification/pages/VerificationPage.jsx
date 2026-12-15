@@ -49,13 +49,18 @@ const STEPS = [
 ];
 
 export function StatusTimeline({ status, verifiedAt, notes }) {
-  const isRejected = status === "rejected";
-  const currentIndex =
-    status === "verified" ? 2 : status === "pending" ? 1 : isRejected ? 1 : -1;
+  const normalized =
+    status === "verified" ? "approved" : status === "pending" ? "submitted" : status;
+  const isApproved = normalized === "approved";
+  const isInQueue = normalized === "submitted" || normalized === "in_review";
+  const needsAttention =
+    normalized === "rejected" ||
+    normalized === "needs_more_info" ||
+    normalized === "expired";
+  const currentIndex = isApproved ? 2 : isInQueue || needsAttention ? 1 : -1;
 
   // Progress bar percentage for desktop horizontal connector
-  const progressPercent =
-    status === "verified" ? "100%" : currentIndex >= 1 ? "50%" : "0%";
+  const progressPercent = isApproved ? "100%" : currentIndex >= 1 ? "50%" : "0%";
 
   return (
     <section
@@ -70,15 +75,17 @@ export function StatusTimeline({ status, verifiedAt, notes }) {
           </h2>
         </div>
 
-        {verifiedAt && status === "verified" ? (
+        {verifiedAt && isApproved ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DDF5F0] px-3 py-1 text-xs font-bold text-[#0F766E]">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             Verified on {new Date(verifiedAt).toLocaleDateString()}
           </span>
-        ) : status === "pending" ? (
+        ) : isInQueue ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-200/80">
             <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            Typically reviewed within 24–48 hrs
+            {normalized === "in_review"
+              ? "Active compliance inspection"
+              : "Typically reviewed within 24 hrs"}
           </span>
         ) : null}
       </div>
@@ -94,7 +101,7 @@ export function StatusTimeline({ status, verifiedAt, notes }) {
             initial={{ width: 0 }}
             animate={{ width: progressPercent }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className={`h-full ${isRejected
+            className={`h-full ${needsAttention
               ? "bg-red-400"
               : "bg-gradient-to-r from-[#18A999] to-[#0F766E]"
               }`}
@@ -104,9 +111,9 @@ export function StatusTimeline({ status, verifiedAt, notes }) {
         <ol className="relative grid gap-3 sm:grid-cols-3 sm:gap-4">
           {STEPS.map((step, index) => {
             const completed =
-              index <= currentIndex && !(isRejected && index === 1);
-            const activeReview = index === 1 && status === "pending";
-            const failedReview = index === 1 && isRejected;
+              index <= currentIndex && !(needsAttention && index === 1);
+            const activeReview = index === 1 && isInQueue;
+            const failedReview = index === 1 && needsAttention;
 
             return (
               <li
@@ -161,28 +168,54 @@ export function StatusTimeline({ status, verifiedAt, notes }) {
         </ol>
       </div>
 
-      {/* Rejection Callout */}
+      {/* Rejection / Needs More Info / Expired Callout */}
       <AnimatePresence>
-        {isRejected && (
+        {needsAttention && (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             role="alert"
-            className="mt-5 flex items-start gap-3.5 rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-red-50/60 p-4"
+            className={`mt-5 flex items-start gap-3.5 rounded-xl border p-4 ${
+              normalized === "needs_more_info"
+                ? "border-amber-200 bg-amber-50"
+                : "border-red-200 bg-gradient-to-r from-red-50 to-red-50/60"
+            }`}
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-100 text-red-700">
+            <div
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                normalized === "needs_more_info"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
               <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             </div>
             <div className="text-sm">
-              <p className="font-extrabold text-red-950">
-                Verification requires updates
+              <p
+                className={`font-extrabold ${
+                  normalized === "needs_more_info" ? "text-amber-950" : "text-red-950"
+                }`}
+              >
+                {normalized === "expired"
+                  ? "License expired — renewal required"
+                  : normalized === "needs_more_info"
+                    ? "Additional information requested"
+                    : "Verification requires updates"}
               </p>
-              <p className="mt-1 whitespace-pre-line font-medium leading-relaxed text-red-800">
+              <p
+                className={`mt-1 whitespace-pre-line font-medium leading-relaxed ${
+                  normalized === "needs_more_info" ? "text-amber-900" : "text-red-800"
+                }`}
+              >
                 {notes ||
-                  "Your verification submission could not be approved. Please check your details and upload a clearer document below."}
+                  "Your verification submission requires updated documentation below."}
               </p>
-              <p className="mt-1.5 text-xs font-medium text-red-700">
+              <p
+                className={`mt-1.5 text-xs font-medium ${
+                  normalized === "needs_more_info" ? "text-amber-800" : "text-red-700"
+                }`}
+              >
                 Update the highlighted details or replace your files below and
                 re-submit for priority review.
               </p>
@@ -371,9 +404,9 @@ export default function VerificationPage() {
               >
                 <div className="border-b border-slate-100 pb-4">
                   <h2 className="text-lg font-extrabold text-[#142D4E]">
-                    {verificationStatus === "verified"
+                    {verificationStatus === "approved" || verificationStatus === "verified"
                       ? "Update Submitted Credentials"
-                      : verificationStatus === "rejected"
+                      : ["rejected", "needs_more_info", "expired"].includes(verificationStatus)
                         ? "Re-submit Verification Documents"
                         : "Submit Verification Documents"}
                   </h2>
@@ -603,7 +636,7 @@ export default function VerificationPage() {
 
                   <motion.button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || verificationStatus === "in_review"}
                     whileHover={{ y: -1 }}
                     whileTap={{ scale: 0.98 }}
                     className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#18A999] to-[#128C7E] px-6 text-sm font-bold text-white shadow-md shadow-[#18A999]/25 transition-all hover:brightness-105 disabled:pointer-events-none disabled:opacity-60 sm:w-auto"
@@ -618,9 +651,11 @@ export default function VerificationPage() {
                     )}
                     {submitting
                       ? "Uploading documents..."
-                      : verificationStatus === "pending"
-                        ? "Update Submission"
-                        : "Submit for Verification"}
+                      : verificationStatus === "in_review"
+                        ? "Under Active Review"
+                        : verificationStatus === "submitted" || verificationStatus === "pending"
+                          ? "Update Submission"
+                          : "Submit for Verification"}
                   </motion.button>
                 </div>
               </form>

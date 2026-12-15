@@ -17,6 +17,7 @@ const conversationRoutes = require("./routes/conversations");
 const savedJobRoutes = require("./routes/savedJobs");
 const verificationRoutes = require("./routes/verificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const notificationRoutes = require("./routes/notifications");
 const searchRoutes = require("./routes/search");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
@@ -111,14 +112,9 @@ app.get(`/api/${version}/health`, (req, res) => {
 
 app.use(`/api/${version}`, generalLimiter);
 
-// Serve uploaded verification documents statically
-app.use(
-  "/uploads",
-  express.static(path.resolve(__dirname, "../uploads"), {
-    dotfiles: "ignore",
-    index: false,
-  }),
-);
+// Do NOT serve /uploads/verifications statically without signature; verification documents
+// are served exclusively via short-lived HMAC signed URLs in /api/v1/verifications/documents/...
+app.use(`/api/${version}/notifications`, notificationRoutes);
 
 // 7. Routes
 app.use(`/api/${version}/auth`, authRoutes);

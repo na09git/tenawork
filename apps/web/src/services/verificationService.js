@@ -37,13 +37,61 @@ export async function submitVerificationDocuments(formData) {
 }
 
 export async function getAdminVerifications(params = {}) {
-  return responseData(await api.get("/admin/verifications", { params }));
+  return await api.get("/admin/verifications", { params }).then((res) => ({
+    items: Array.isArray(res.data?.data) ? res.data.data : [],
+    reasonCodes: Array.isArray(res.data?.reasonCodes) ? res.data.reasonCodes : [],
+  }));
+}
+
+export async function claimVerification(role, profileId) {
+  return responseData(
+    await api.post(`/admin/verifications/${role}/${profileId}/claim`),
+  );
+}
+
+export async function releaseVerification(role, profileId, reason) {
+  return responseData(
+    await api.post(`/admin/verifications/${role}/${profileId}/release`, {
+      reason,
+    }),
+  );
+}
+
+export async function getSignedVerificationDocumentUrl(
+  role,
+  profileId,
+  docType,
+) {
+  return responseData(
+    await api.get(
+      `/admin/verifications/${role}/${profileId}/documents/${docType}/signed-url`,
+    ),
+  );
 }
 
 export async function reviewVerification(role, profileId, payload) {
   return responseData(
     await api.patch(`/admin/verifications/${role}/${profileId}`, payload),
   );
+}
+
+export async function expireOverdueVerifications() {
+  return responseData(await api.post("/admin/verifications/expire-overdue"));
+}
+
+export async function getMyNotifications(params = {}) {
+  return await api.get("/notifications", { params }).then((res) => ({
+    notifications: Array.isArray(res.data?.data) ? res.data.data : [],
+    unreadCount: res.data?.unreadCount ?? 0,
+  }));
+}
+
+export async function markNotificationRead(id) {
+  return responseData(await api.patch(`/notifications/${id}/read`));
+}
+
+export async function markAllNotificationsRead() {
+  return responseData(await api.patch("/notifications/read-all"));
 }
 
 const verificationService = {
@@ -53,7 +101,14 @@ const verificationService = {
   getMyVerificationStatus,
   submitVerificationDocuments,
   getAdminVerifications,
+  claimVerification,
+  releaseVerification,
+  getSignedVerificationDocumentUrl,
   reviewVerification,
+  expireOverdueVerifications,
+  getMyNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
 };
 
 export default verificationService;

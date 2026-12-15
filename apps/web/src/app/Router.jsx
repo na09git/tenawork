@@ -39,7 +39,9 @@ import VerificationPage from "@/features/verification/pages/VerificationPage.jsx
 import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
 import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboardingPage.jsx";
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
-import AdminVerificationsPage from "@/features/admin/pages/AdminVerificationsPage.jsx";
+import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
+import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
+import AuditLogPage from "@/features/admin/pages/AuditLogPage.jsx";
 
 function RootLayout() {
   return (
@@ -147,7 +149,22 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <Navigate to="verifications" replace /> },
-              { path: "verifications", element: <AdminVerificationsPage /> },
+              {
+                path: "verifications",
+                element: (
+                  <PermissionGuard permission="verifications:read" mode="route">
+                    <VerificationsPage />
+                  </PermissionGuard>
+                ),
+              },
+              {
+                path: "audit-logs",
+                element: (
+                  <PermissionGuard permission="audit:read" mode="route">
+                    <AuditLogPage />
+                  </PermissionGuard>
+                ),
+              },
             ],
           },
         ],

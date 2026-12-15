@@ -66,7 +66,9 @@ export default function EmployerProfilePage() {
   }, [profile]);
 
   const isDirty = hasEmployerProfileChanges(form, profile);
-  const isVerified = profile?.verification_status === "verified";
+  const isVerified =
+    profile?.verification_status === "approved" ||
+    profile?.verification_status === "verified";
 
   function handleFieldChange(field, value) {
     setValidationError("");

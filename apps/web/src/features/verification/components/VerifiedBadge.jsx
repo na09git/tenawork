@@ -7,7 +7,7 @@ export default function VerifiedBadge({
   size = "sm",
   className = "",
 }) {
-  if (status !== "verified") return null;
+  if (status !== "approved" && status !== "verified") return null;
 
   const text =
     label ||

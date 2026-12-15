@@ -27,6 +27,7 @@ require.cache[dbPath] = {
 
 const User = require("../src/repositories/user.repository");
 const Verification = require("../src/repositories/verification.repository");
+const AuditLog = require("../src/repositories/auditLog.repository");
 const Job = require("../src/repositories/job.repository");
 const Application = require("../src/repositories/application.repository");
 const EmployeeProfile = require("../src/repositories/employeeProfile.repository");
@@ -143,7 +144,16 @@ test("Credential submission, file type validation, and admin verification review
   const origSubmitEmp = Verification.submitEmployeeVerification;
   const origSubmitOrg = Verification.submitEmployerVerification;
   const origListAdmin = Verification.listForAdmin;
+  const origFindProfile = Verification.findProfileByRoleAndId;
   const origReview = Verification.reviewProfileVerification;
+  const origFindAdminAuth = User.findAdminAuthById;
+  const origInsertAudit = AuditLog.insertAuditLog;
+
+  User.findAdminAuthById = async (id) =>
+    id === "adm-1"
+      ? { id: "adm-1", email: "adm@tenawork.et", role: "ADMIN", admin_role: "credentialing_reviewer" }
+      : null;
+  AuditLog.insertAuditLog = async (entry) => ({ id: "audit-1", ...entry });
 
   const state = {
     EMPLOYEE: {
@@ -176,7 +186,7 @@ test("Credential submission, file type validation, and admin verification review
     if (payload.licenseDocumentUrl) createdUploadFiles.push(payload.licenseDocumentUrl);
     if (payload.degreeDocumentUrl) createdUploadFiles.push(payload.degreeDocumentUrl);
     Object.assign(state.EMPLOYEE, {
-      verification_status: "pending",
+      verification_status: "submitted",
       license_number: payload.licenseNumber,
       license_expiry_date: payload.licenseExpiryDate,
       license_document_url: payload.licenseDocumentUrl || state.EMPLOYEE.license_document_url,
@@ -188,7 +198,7 @@ test("Credential submission, file type validation, and admin verification review
   Verification.submitEmployerVerification = async (_userId, payload) => {
     if (payload.licenseDocumentUrl) createdUploadFiles.push(payload.licenseDocumentUrl);
     Object.assign(state.EMPLOYER, {
-      verification_status: "pending",
+      verification_status: "submitted",
       facility_license_number: payload.facilityLicenseNumber,
       tin_number: payload.tinNumber,
       license_document_url: payload.licenseDocumentUrl || state.EMPLOYER.license_document_url,
@@ -203,15 +213,32 @@ test("Credential submission, file type validation, and admin verification review
       role: "EMPLOYEE",
       verificationStatus: state.EMPLOYEE.verification_status,
       licenseNumber: state.EMPLOYEE.license_number,
-      licenseDocumentUrl: state.EMPLOYEE.license_document_url,
+      hasLicenseDocument: Boolean(state.EMPLOYEE.license_document_url),
     },
   ];
-  Verification.reviewProfileVerification = async ({ role, profileId, action, notes }) => {
+  Verification.findProfileByRoleAndId = async (role, profileId) => {
     if (profileId === "missing-id") return null;
-    const target = state[role];
-    target.verification_status = action === "approve" ? "verified" : "rejected";
-    target.verification_notes = action === "reject" ? notes : null;
-    return target;
+    return { ...(state[role] || {}) };
+  };
+  Verification.claimVerification = async ({ role, profileId }) => {
+    if (profileId === "missing-id") return { notFound: true };
+    const previous = { ...state[role] };
+    state[role].verification_status = "in_review";
+    return { previous, updated: { ...state[role] }, transitionedFromSubmitted: true };
+  };
+  Verification.reviewProfileVerification = async ({ role, profileId, action, notes }) => {
+    if (profileId === "missing-id") return { notFound: true };
+    const previous = { ...state[role] };
+    const nextStatus = action === "approve" ? "approved" : "rejected";
+    state[role].verification_status = nextStatus;
+    state[role].verification_notes = action === "reject" ? notes : null;
+    return {
+      previous,
+      updated: { ...state[role] },
+      nextStatus,
+      reasonCode: null,
+      feedbackMessage: state[role].verification_notes,
+    };
   };
 
   try {
@@ -251,7 +278,7 @@ test("Credential submission, file type validation, and admin verification review
     });
     assert.equal(empUploadRes.status, 200);
     const empBody = await empUploadRes.json();
-    assert.equal(empBody.data.verification_status, "pending");
+    assert.equal(empBody.data.verification_status, "submitted");
     assert.match(empBody.data.license_document_url, /^\/uploads\/verifications\//);
 
     // Valid employer upload (PNG)
@@ -270,7 +297,7 @@ test("Credential submission, file type validation, and admin verification review
     });
     assert.equal(orgUploadRes.status, 200);
     const orgBody = await orgUploadRes.json();
-    assert.equal(orgBody.data.verification_status, "pending");
+    assert.equal(orgBody.data.verification_status, "submitted");
 
     // Non-admin blocked from /admin/verifications
     const empAdminRes = await fetch(`${baseUrl}/admin/verifications`, {
@@ -284,7 +311,7 @@ test("Credential submission, file type validation, and admin verification review
     assert.equal(orgAdminRes.status, 403);
 
     // Admin lists queue
-    const listRes = await fetch(`${baseUrl}/admin/verifications?status=pending&role=ALL`, {
+    const listRes = await fetch(`${baseUrl}/admin/verifications?status=submitted&role=ALL`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     assert.equal(listRes.status, 200);
@@ -334,12 +361,15 @@ test("Credential submission, file type validation, and admin verification review
       },
     );
     assert.equal(approveRes.status, 200);
-    assert.equal(state.EMPLOYEE.verification_status, "verified");
+    assert.equal(state.EMPLOYEE.verification_status, "approved");
   } finally {
+    User.findAdminAuthById = origFindAdminAuth;
+    AuditLog.insertAuditLog = origInsertAudit;
     Verification.getMyVerification = origGetMy;
     Verification.submitEmployeeVerification = origSubmitEmp;
     Verification.submitEmployerVerification = origSubmitOrg;
     Verification.listForAdmin = origListAdmin;
+    Verification.findProfileByRoleAndId = origFindProfile;
     Verification.reviewProfileVerification = origReview;
   }
 });

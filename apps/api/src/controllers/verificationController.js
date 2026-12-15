@@ -5,6 +5,7 @@ const {
   toPublicVerificationUrl,
   cleanupUploadedFiles,
 } = require("../middleware/uploadVerification");
+const { verifySignedDocumentRequest } = require("../utils/signedDocumentUrl");
 
 const getMyVerificationStatus = catchAsync(async (req, res, next) => {
   const record = await Verification.getMyVerification(req.user.id, req.user.role);
@@ -61,7 +62,7 @@ const submitVerification = catchAsync(async (req, res, next) => {
         throw new ApiError("Valid license expiry date is required", 400);
       }
 
-      if (!licenseDocumentUrl && !existing?.license_document_url) {
+      if (!licenseDocumentUrl && !existing?.has_license_document && !existing?.license_document_url) {
         throw new ApiError(
           "Please upload your license document (PDF, JPG, PNG, or WebP)",
           400,
@@ -96,7 +97,7 @@ const submitVerification = catchAsync(async (req, res, next) => {
         throw new ApiError("TIN number must be 50 characters or fewer", 400);
       }
 
-      if (!licenseDocumentUrl && !existing?.license_document_url) {
+      if (!licenseDocumentUrl && !existing?.has_license_document && !existing?.license_document_url) {
         throw new ApiError(
           "Please upload your facility operating license document (PDF, JPG, PNG, or WebP)",
           400,
@@ -113,7 +114,7 @@ const submitVerification = catchAsync(async (req, res, next) => {
     const updated = await Verification.getMyVerification(req.user.id, role);
     res.status(200).json({
       success: true,
-      message: "Verification documents submitted and pending review",
+      message: "Verification documents submitted for review",
       data: updated,
     });
   } catch (err) {
@@ -122,7 +123,52 @@ const submitVerification = catchAsync(async (req, res, next) => {
   }
 });
 
+const serveSignedVerificationDocument = catchAsync(async (req, res, next) => {
+  const role = String(req.params.role || "").toUpperCase();
+  const { profileId } = req.params;
+  const docType = String(req.params.docType || "").toLowerCase();
+  const { expires, sig } = req.query;
+
+  if (!["EMPLOYEE", "EMPLOYER"].includes(role)) {
+    return next(new ApiError("Invalid verification role", 400));
+  }
+  if (!["license", "degree"].includes(docType)) {
+    return next(new ApiError("Invalid document type", 400));
+  }
+  if (role === "EMPLOYER" && docType === "degree") {
+    return next(new ApiError("Document not available for employer profiles", 404));
+  }
+
+  const profile = await Verification.findProfileByRoleAndId(role, profileId);
+  if (!profile) {
+    return next(new ApiError("Verification profile not found", 404));
+  }
+
+  const storedUrl =
+    docType === "degree" ? profile.degree_document_url : profile.license_document_url;
+  const check = verifySignedDocumentRequest({
+    role,
+    profileId,
+    docType,
+    storedUrl,
+    expires,
+    sig,
+  });
+
+  if (!check.valid) {
+    const status = check.reason === "file_not_found" || check.reason === "missing_file" ? 404 : 403;
+    return next(new ApiError("Invalid or expired signed document link", status));
+  }
+
+  res.setHeader("Content-Type", check.contentType);
+  res.setHeader("Content-Disposition", `inline; filename="${check.filename}"`);
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.sendFile(check.fullPath);
+});
+
 module.exports = {
   getMyVerificationStatus,
   submitVerification,
+  serveSignedVerificationDocument,
 };

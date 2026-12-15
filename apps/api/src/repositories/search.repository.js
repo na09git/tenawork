@@ -256,7 +256,7 @@ const searchForAdmin = async (pattern, limit) => {
       subtitle: ["Professional", row.verification_status, row.license_number]
         .filter(Boolean)
         .join(" · "),
-      href: `/admin/verifications?role=EMPLOYEE&status=${encodeURIComponent(row.verification_status || "pending")}`,
+      href: `/admin/verifications?role=EMPLOYEE&status=${encodeURIComponent(row.verification_status || "submitted")}`,
     })),
     ...orgVerifRes.rows.map((row) => ({
       id: `org-${row.id}`,
@@ -269,7 +269,7 @@ const searchForAdmin = async (pattern, limit) => {
       ]
         .filter(Boolean)
         .join(" · "),
-      href: `/admin/verifications?role=EMPLOYER&status=${encodeURIComponent(row.verification_status || "pending")}`,
+      href: `/admin/verifications?role=EMPLOYER&status=${encodeURIComponent(row.verification_status || "submitted")}`,
     })),
   ].slice(0, limit);
 

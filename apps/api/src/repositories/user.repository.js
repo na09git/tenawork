@@ -1,6 +1,6 @@
 const { pool, query } = require("../config/db");
 
-const PUBLIC_COLUMNS = `id, email, full_name, role, photo, is_email_verified, created_at, updated_at`;
+const PUBLIC_COLUMNS = `id, email, full_name, role, admin_role, photo, is_email_verified, created_at, updated_at`;
 
 const UPDATABLE_FIELDS = {
   full_name: "full_name",
@@ -178,10 +178,58 @@ const verifyEmailWithOtp = async (userId, code) => {
   return result.rows[0] || null;
 };
 
+const findAdminAuthById = async (userId) => {
+  const result = await query(
+    `SELECT id, email, full_name, role, admin_role
+     FROM users
+     WHERE id = $1`,
+    [userId],
+  );
+  return result.rows[0] || null;
+};
+
+const listAdminUsers = async () => {
+  const result = await query(
+    `SELECT id, email, full_name, role, admin_role, created_at, updated_at
+     FROM users
+     WHERE role = 'ADMIN'
+     ORDER BY created_at ASC`,
+  );
+  return result.rows;
+};
+
+const lockAdminUsers = async (client) => {
+  const result = await client.query(
+    `SELECT id, email, full_name, role, admin_role
+     FROM users
+     WHERE role = 'ADMIN'
+     ORDER BY id ASC
+     FOR UPDATE`,
+  );
+  return result.rows;
+};
+
+const updateAdminRole = async (userId, adminRole, dbClient = null) => {
+  const exec = dbClient ? dbClient.query.bind(dbClient) : query;
+  const result = await exec(
+    `UPDATE users
+     SET admin_role = $1,
+         updated_at = NOW()
+     WHERE id = $2 AND role = 'ADMIN'
+     RETURNING id, email, full_name, role, admin_role, created_at, updated_at`,
+    [adminRole ?? null, userId],
+  );
+  return result.rows[0] || null;
+};
+
 module.exports = {
   createWithProfile,
   findByEmail,
   findById,
+  findAdminAuthById,
+  listAdminUsers,
+  lockAdminUsers,
+  updateAdminRole,
   updateById,
   setResetToken,
   findByValidResetToken,

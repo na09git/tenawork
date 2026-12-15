@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useAdminPermissionsStore } from "./useAdminPermissionsStore.js";
 import { useEmployerProfileStore } from "./useEmployerProfileStore.js";
 import { useMessagingStore } from "./useMessagingStore.js";
 import { useProfileStore } from "./useProfileStore.js";
@@ -41,6 +42,7 @@ function resetDomainStores() {
   useMessagingStore.getState().reset();
   useVerificationStore.getState().reset();
   useEmployerProfileStore.getState().reset();
+  useAdminPermissionsStore.getState().reset();
 }
 
 // Clear any tokens left behind in localStorage from earlier builds on first load

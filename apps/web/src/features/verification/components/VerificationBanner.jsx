@@ -1,15 +1,20 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
+  Bell,
   Clock,
+  Info,
   Loader2,
   MailCheck,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import { getErrorMessage } from "@/services/apiClient.js";
 import {
+  getMyNotifications,
+  markNotificationRead,
   sendVerificationOtp,
   verifyEmailOtp,
 } from "@/services/verificationService.js";
@@ -26,6 +31,7 @@ export default function VerificationBanner({ role: propRole }) {
   const [verifying, setVerifying] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
+  const [alerts, setAlerts] = useState([]);
 
   const role = propRole || user?.role;
   const isEmployer = role === "EMPLOYER";
@@ -36,8 +42,44 @@ export default function VerificationBanner({ role: propRole }) {
   const isEmailVerified = Boolean(
     statusData?.is_email_verified ?? user?.is_email_verified,
   );
-  const verificationStatus = statusData?.verification_status || "unverified";
+  const rawStatus = statusData?.verification_status || "unverified";
+  const verificationStatus =
+    rawStatus === "verified"
+      ? "approved"
+      : rawStatus === "pending"
+        ? "submitted"
+        : rawStatus;
   const rejectionNotes = statusData?.verification_notes;
+  const isExpiringSoon = Boolean(statusData?.isExpiringSoon);
+  const daysUntilExpiry = statusData?.daysUntilExpiry;
+
+  useEffect(() => {
+    if (!user?.id || !["EMPLOYEE", "EMPLOYER"].includes(role)) return;
+    let active = true;
+    getMyNotifications({ unreadOnly: true, limit: 3 })
+      .then((res) => {
+        if (!active) return;
+        const verifAlerts = (res.notifications || []).filter((n) =>
+          String(n.type || "").startsWith("verification_"),
+        );
+        setAlerts(verifAlerts);
+      })
+      .catch(() => {
+        // Non-blocking notification lookup
+      });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, role, verificationStatus]);
+
+  async function handleDismissAlert(id) {
+    setAlerts((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await markNotificationRead(id);
+    } catch {
+      // ignore non-critical dismiss failure
+    }
+  }
 
   if (loading && !statusData) return null;
 
@@ -102,12 +144,42 @@ export default function VerificationBanner({ role: propRole }) {
     }
   }
 
-  if (isEmailVerified && verificationStatus === "verified") {
+  if (
+    isEmailVerified &&
+    verificationStatus === "approved" &&
+    !isExpiringSoon &&
+    alerts.length === 0
+  ) {
     return null;
   }
 
   return (
     <div className="space-y-3">
+      {alerts.map((alert) => (
+        <section
+          key={alert.id}
+          aria-label={alert.title}
+          className="flex items-start justify-between gap-3 rounded-2xl border border-[#18A999]/30 bg-white px-4 py-3 shadow-sm sm:px-5"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DDF5F0] text-[#0F766E]">
+              <Bell className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-[#142D4E]">{alert.title}</p>
+              <p className="mt-0.5 text-xs text-slate-600">{alert.message}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleDismissAlert(alert.id)}
+            aria-label={`Dismiss ${alert.title}`}
+            className="rounded-lg p-1 text-slate-400 transition hover:bg-[#F5F8FC] hover:text-[#142D4E]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </section>
+      ))}
       {!isEmailVerified && (
         <section
           aria-label="Email verification required"
@@ -193,42 +265,111 @@ export default function VerificationBanner({ role: propRole }) {
         </section>
       )}
 
-      {verificationStatus === "rejected" && (
+      {(verificationStatus === "rejected" ||
+        verificationStatus === "needs_more_info" ||
+        verificationStatus === "expired") && (
         <section
           role="alert"
-          aria-label="Credential verification rejected"
-          className="flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          aria-label="Credential verification action required"
+          className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5 ${
+            verificationStatus === "needs_more_info"
+              ? "border-amber-200 bg-amber-50"
+              : "border-red-200 bg-red-50"
+          }`}
         >
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-700">
+            <div
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                verificationStatus === "needs_more_info"
+                  ? "bg-amber-100 text-amber-800"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-sm font-extrabold text-red-900">
-                Verification rejected — action required
+              <h2
+                className={`text-sm font-extrabold ${
+                  verificationStatus === "needs_more_info"
+                    ? "text-amber-950"
+                    : "text-red-900"
+                }`}
+              >
+                {verificationStatus === "expired"
+                  ? "Verified license has expired — renewal required"
+                  : verificationStatus === "needs_more_info"
+                    ? "More information needed for verification"
+                    : "Verification rejected — action required"}
               </h2>
-              <p className="mt-1 text-xs font-medium text-red-800 sm:text-sm">
+              <p
+                className={`mt-1 text-xs font-medium sm:text-sm ${
+                  verificationStatus === "needs_more_info"
+                    ? "text-amber-900"
+                    : "text-red-800"
+                }`}
+              >
                 <span className="font-bold">Reason: </span>
                 {rejectionNotes
                   ? rejectionNotes
-                  : "Your submitted verification documents could not be approved. Please upload clearer copies."}
+                  : verificationStatus === "expired"
+                    ? "Your practicing license passed its expiration date."
+                    : "Please review your credential submission and upload clearer documentation."}
               </p>
-              <p className="mt-0.5 text-xs text-red-700">
-                Please fix the issue above and re-upload your documents to submit again.
+              <p
+                className={`mt-0.5 text-xs ${
+                  verificationStatus === "needs_more_info"
+                    ? "text-amber-800"
+                    : "text-red-700"
+                }`}
+              >
+                Please update your details or upload clearer documents to re-submit for review.
               </p>
             </div>
           </div>
           <Link
             to={verificationPath}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-700 px-4 text-xs font-bold text-white transition hover:bg-red-800"
+            className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-white transition ${
+              verificationStatus === "needs_more_info"
+                ? "bg-amber-700 hover:bg-amber-800"
+                : "bg-red-700 hover:bg-red-800"
+            }`}
           >
-            Re-upload Documents
+            {verificationStatus === "expired" ? "Renew License" : "Re-upload Documents"}
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </section>
       )}
 
-      {verificationStatus === "pending" && (
+      {verificationStatus === "approved" && isExpiringSoon && (
+        <section
+          aria-label="Practicing license expiring soon"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:px-5"
+        >
+          <div className="flex items-start gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+              <Info className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-amber-950">
+                License expiring in {daysUntilExpiry}{" "}
+                {daysUntilExpiry === 1 ? "day" : "days"}
+              </p>
+              <p className="text-xs text-amber-900">
+                Upload your renewed license before expiration so your Verified Professional badge remains active.
+              </p>
+            </div>
+          </div>
+          <Link
+            to={verificationPath}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-xl bg-amber-700 px-3.5 text-xs font-bold text-white transition hover:bg-amber-800"
+          >
+            Renew now
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </section>
+      )}
+
+      {(verificationStatus === "submitted" || verificationStatus === "in_review") && (
         <section
           aria-label="Credential review in progress"
           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#18A999]/30 bg-[#DDF5F0]/55 px-4 py-3.5 shadow-sm sm:px-5"
@@ -239,10 +380,14 @@ export default function VerificationBanner({ role: propRole }) {
             </div>
             <div>
               <p className="text-sm font-bold text-[#142D4E]">
-                Credential review in progress
+                {verificationStatus === "in_review"
+                  ? "Compliance officer actively reviewing"
+                  : "Credential submission received"}
               </p>
               <p className="text-xs text-[#0F6E64]">
-                Our compliance team is reviewing your documents (usually within 24 hours).
+                {verificationStatus === "in_review"
+                  ? "A reviewer has claimed your documents and is inspecting your license now."
+                  : "Your credentials are in our verification queue (usually reviewed within 24 hours)."}
               </p>
             </div>
           </div>
