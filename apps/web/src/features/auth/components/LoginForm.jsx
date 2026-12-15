@@ -20,6 +20,9 @@ export default function LoginForm() {
   const registerTo = safeNext
     ? `/register?role=EMPLOYEE&next=${encodeURIComponent(safeNext)}`
     : "/register";
+  const forgotPasswordTo = safeNext
+    ? `/forgot-password?next=${encodeURIComponent(safeNext)}`
+    : "/forgot-password";
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -87,6 +90,9 @@ export default function LoginForm() {
             >
               Password
             </label>
+            <Link to={forgotPasswordTo} className={`text-xs ${LINK}`}>
+              Forgot password?
+            </Link>
           </div>
           <div className="relative">
             <Lock className={ICON} />
@@ -126,12 +132,20 @@ export default function LoginForm() {
         </button>
       </form>
 
-      <p className="mt-6 border-t border-[#E7EFF7] pt-6 text-center text-sm text-slate-500">
-        New to TenaWork?{" "}
-        <Link to={registerTo} className={LINK}>
-          Create an account
-        </Link>
-      </p>
+      <div className="mt-6 space-y-2 border-t border-[#E7EFF7] pt-6 text-center text-sm text-slate-500">
+        <p>
+          New to TenaWork?{" "}
+          <Link to={registerTo} className={LINK}>
+            Create an account
+          </Link>
+        </p>
+        <p className="text-xs">
+          Need assistance?{" "}
+          <Link to="/help" className={LINK}>
+            Help &amp; FAQ
+          </Link>
+        </p>
+      </div>
     </>
   );
 }

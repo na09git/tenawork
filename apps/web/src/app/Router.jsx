@@ -12,6 +12,10 @@ import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
 import LandingPage from "@/features/landing/LandingPage.jsx";
 import LoginForm from "@/features/auth/components/LoginForm.jsx";
 import RegisterForm from "@/features/auth/components/RegisterForm.jsx";
+import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage.jsx";
+import TermsPage from "@/features/public/pages/TermsPage.jsx";
+import PrivacyPage from "@/features/public/pages/PrivacyPage.jsx";
+import HelpPage from "@/features/public/pages/HelpPage.jsx";
 import ProDashboardPage from "@/features/professional/pages/ProDashboardPage.jsx";
 import JobDiscoveryPage from "@/features/professional/pages/JobDiscoveryPage.jsx";
 import JobDetailsPage from "@/features/professional/pages/JobDetailsPage.jsx";
@@ -58,6 +62,14 @@ export const router = createBrowserRouter([
       { path: "/jobs/:id", element: <JobDetailsPage /> },
     ],
   },
+  {
+    element: <PublicLayout />,
+    children: [
+      { path: "/terms", element: <TermsPage /> },
+      { path: "/privacy", element: <PrivacyPage /> },
+      { path: "/help", element: <HelpPage /> },
+    ],
+  },
 
   { path: "/pro/jobs", element: <RedirectProJobs /> },
   { path: "/pro/jobs/:id", element: <RedirectProJobDetails /> },
@@ -67,6 +79,7 @@ export const router = createBrowserRouter([
     children: [
       { path: "/login", element: <LoginForm /> },
       { path: "/register", element: <RegisterForm /> },
+      { path: "/forgot-password", element: <ForgotPasswordPage /> },
     ],
   },
   {

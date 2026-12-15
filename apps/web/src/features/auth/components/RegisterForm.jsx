@@ -222,8 +222,9 @@ export default function RegisterForm() {
           </button>
         </div>
 
-        <label className="flex items-start gap-2.5 text-sm text-slate-600">
+        <div className="flex items-start gap-2.5 text-sm text-slate-600">
           <input
+            id="register-agreed"
             type="checkbox"
             checked={agreed}
             onChange={(e) => {
@@ -233,17 +234,21 @@ export default function RegisterForm() {
             className="mt-1 accent-[#0F766E]"
           />
           <span>
-            I agree to the{" "}
-            <span className="font-semibold text-[#0F766E]">
+            <label htmlFor="register-agreed" className="cursor-pointer">
+              I agree to the{" "}
+            </label>
+            <Link to="/terms" className={LINK}>
               Terms of Service
-            </span>{" "}
-            and{" "}
-            <span className="font-semibold text-[#0F766E]">
+            </Link>{" "}
+            <label htmlFor="register-agreed" className="cursor-pointer">
+              and{" "}
+            </label>
+            <Link to="/privacy" className={LINK}>
               Privacy Policy
-            </span>
+            </Link>
             .
           </span>
-        </label>
+        </div>
 
         <button
           type="submit"
@@ -255,12 +260,20 @@ export default function RegisterForm() {
         </button>
       </form>
 
-      <p className="mt-6 border-t border-[#E7EFF7] pt-5 text-center text-sm text-slate-500">
-        Already have an account?{" "}
-        <Link to={loginTo} className={LINK}>
-          Sign in
-        </Link>
-      </p>
+      <div className="mt-6 space-y-2 border-t border-[#E7EFF7] pt-5 text-center text-sm text-slate-500">
+        <p>
+          Already have an account?{" "}
+          <Link to={loginTo} className={LINK}>
+            Sign in
+          </Link>
+        </p>
+        <p className="text-xs">
+          Questions about onboarding or verification?{" "}
+          <Link to="/help" className={LINK}>
+            Help &amp; FAQ
+          </Link>
+        </p>
+      </div>
     </>
   );
 }
