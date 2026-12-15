@@ -49,7 +49,26 @@ const serializeCandidateDossier = (candidate, hasApplied) => ({
   verification_status: candidate.verification_status || "unverified",
 });
 
+const INSTITUTION_TYPES = [
+  "Hospital",
+  "Public Hospital",
+  "Clinic",
+  "Health Center",
+];
+
+const normalizeInstitutionType = (value) => {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toLowerCase();
+  return (
+    INSTITUTION_TYPES.find((item) => item.toLowerCase() === trimmed) || null
+  );
+};
+
 const getProfile = catchAsync(async (req, res) => {
+  if (req.user.role !== "EMPLOYER") {
+    throw new ApiError("Forbidden", 403);
+  }
+
   const profile = await EmployerProfile.findByUserId(req.user.id);
 
   if (!profile) {
@@ -63,7 +82,52 @@ const getProfile = catchAsync(async (req, res) => {
 });
 
 const updateProfile = catchAsync(async (req, res) => {
-  const profile = await EmployerProfile.upsertByUserId(req.user.id, req.body);
+  if (req.user.role !== "EMPLOYER") {
+    throw new ApiError("Forbidden", 403);
+  }
+
+  const rawCompanyName =
+    req.body?.company_name !== undefined
+      ? req.body.company_name
+      : req.body?.companyName;
+  const rawLocation = req.body?.location;
+  const rawInstitutionType =
+    req.body?.institution_type !== undefined
+      ? req.body.institution_type
+      : req.body?.institutionType;
+
+  const companyName =
+    typeof rawCompanyName === "string" ? rawCompanyName.trim() : "";
+  const location = typeof rawLocation === "string" ? rawLocation.trim() : "";
+  const institutionType = normalizeInstitutionType(rawInstitutionType);
+
+  if (!companyName) {
+    throw new ApiError("Institution name is required", 400);
+  }
+  if (companyName.length > 255) {
+    throw new ApiError(
+      "Institution name must be 255 characters or fewer",
+      400,
+    );
+  }
+  if (!location) {
+    throw new ApiError("Location is required", 400);
+  }
+  if (location.length > 255) {
+    throw new ApiError("Location must be 255 characters or fewer", 400);
+  }
+  if (!institutionType) {
+    throw new ApiError(
+      `institution_type must be one of: ${INSTITUTION_TYPES.join(", ")}`,
+      400,
+    );
+  }
+
+  const profile = await EmployerProfile.upsertByUserId(req.user.id, {
+    company_name: companyName,
+    location,
+    institution_type: institutionType,
+  });
 
   res.status(200).json({
     success: true,

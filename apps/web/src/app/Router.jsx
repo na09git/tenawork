@@ -27,6 +27,7 @@ import PostJobPage from "@/features/employer/pages/PostJobPage.jsx";
 import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
 import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
 import CandidateProfilePage from "@/features/employer/pages/CandidateProfilePage.jsx";
+import EmployerProfilePage from "@/features/employer/pages/EmployerProfilePage.jsx";
 import MessagesPage from "@/features/messaging/MessagesPage.jsx";
 import VerificationPage from "@/features/verification/pages/VerificationPage.jsx";
 import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
@@ -106,6 +107,7 @@ export const router = createBrowserRouter([
           { path: "candidates/:id", element: <CandidateProfilePage /> },
           { path: "messages", element: <MessagesPage /> },
           { path: "verification", element: <VerificationPage /> },
+          { path: "profile", element: <EmployerProfilePage /> },
         ],
       },
     ],

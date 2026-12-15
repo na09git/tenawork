@@ -14,6 +14,7 @@ router.use(requireAuth, authorize("EMPLOYER"));
 
 router.get("/profile", getProfile);
 router.put("/profile", updateProfile);
+router.patch("/profile", updateProfile);
 router.get("/me/jobs", getMyJobs);
 router.get("/me/jobs/:id", getMyJobById);
 router.get("/candidates/:id", getCandidateProfile);

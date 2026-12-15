@@ -16,6 +16,7 @@ const COLUMNS = [
   {
     title: "Resources",
     links: [
+      { label: "Help & FAQ", to: "/help" },
       { label: "Clinical guides", href: "/#guides" },
       { label: "Hospital solutions", to: "/hospitals" },
       { label: "Verification", href: "/#verification" },

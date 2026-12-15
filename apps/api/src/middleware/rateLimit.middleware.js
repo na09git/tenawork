@@ -22,4 +22,16 @@ const authLimiter = rateLimit({
   },
 });
 
-module.exports = { generalLimiter, authLimiter };
+// 3. Strict limiter for password reset requests
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: "Too many password reset requests, please try again after 15 minutes.",
+  },
+});
+
+module.exports = { generalLimiter, authLimiter, forgotPasswordLimiter };

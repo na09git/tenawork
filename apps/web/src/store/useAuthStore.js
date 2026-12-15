@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { useEmployerProfileStore } from "./useEmployerProfileStore.js";
 import { useMessagingStore } from "./useMessagingStore.js";
 import { useProfileStore } from "./useProfileStore.js";
 import { useSavedJobsStore } from "./useSavedJobsStore.js";
@@ -29,6 +30,7 @@ export const useAuthStore = create((set, get) => ({
       useSavedJobsStore.getState().reset();
       useMessagingStore.getState().reset();
       useVerificationStore.getState().reset();
+      useEmployerProfileStore.getState().reset();
     }
     if (token) localStorage.setItem("tenawork.accessToken", token);
     if (refreshToken)
@@ -65,6 +67,7 @@ export const useAuthStore = create((set, get) => ({
     useSavedJobsStore.getState().reset();
     useMessagingStore.getState().reset();
     useVerificationStore.getState().reset();
+    useEmployerProfileStore.getState().reset();
     set({
       user: null,
       token: null,

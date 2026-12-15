@@ -76,6 +76,9 @@ export default function EmployerDashboardPage() {
     loading: jobsLoading,
     error: jobsError,
     profile,
+    profileLoading,
+    profileNotFound,
+    profileError,
     retryJobs,
   } = useEmployerDashboard();
 
@@ -88,10 +91,18 @@ export default function EmployerDashboardPage() {
   } = useCandidateMatches(latestJob?.id || null);
 
   const institutionName =
-    profile?.company_name ||
-    user?.company_name ||
+    profile?.company_name?.trim() ||
+    user?.company_name?.trim() ||
     user?.full_name ||
     "Employer workspace";
+
+  const showProfilePrompt =
+    !profileLoading &&
+    !profileError &&
+    (profileNotFound ||
+      !profile?.company_name?.trim() ||
+      !profile?.location?.trim() ||
+      !profile?.institution_type?.trim());
 
   const visibleJobs = jobs.slice(0, 4);
   const highlightedCandidates = candidates.slice(0, 3);
@@ -282,6 +293,35 @@ export default function EmployerDashboardPage() {
     <MotionConfig reducedMotion="user">
       <div className="space-y-6 pb-8">
         <VerificationBanner role="EMPLOYER" />
+
+        {showProfilePrompt && (
+          <section
+            aria-label="Complete institution profile"
+            className="flex flex-col gap-3 rounded-2xl border border-[#18A999]/30 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+          >
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#DDF5F0] text-[#0F766E]">
+                <Building2 className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-[#142D4E]">
+                  Complete your institution profile
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                  Add your hospital or clinic name, location, and facility type so candidates see accurate organization info on your roles.
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to="/employer/profile"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#142D4E] px-4 text-xs font-bold text-white transition hover:bg-[#0F766E]"
+            >
+              Update institution profile
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </section>
+        )}
 
         {/* Elevated Workspace Header */}
         <motion.header

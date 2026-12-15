@@ -21,7 +21,10 @@ const {
   resetPasswordValidation,
   verifyEmailValidation,
 } = require("../validator/auth.validator");
-const { authLimiter } = require("../middleware/rateLimit.middleware");
+const {
+  authLimiter,
+  forgotPasswordLimiter,
+} = require("../middleware/rateLimit.middleware");
 const { requireAuth } = require("../middleware/auth.middleware");
 
 const router = express.Router();
@@ -32,7 +35,12 @@ router.post("/login", authLimiter, loginValidation, login);
 router.post("/refresh", refreshValidation, refresh);
 router.post("/logout", logout);
 
-router.post("/forgot-password", forgotPasswordValidation, forgotPassword);
+router.post(
+  "/forgot-password",
+  forgotPasswordLimiter,
+  forgotPasswordValidation,
+  forgotPassword,
+);
 router.post("/reset-password/:token", resetPasswordValidation, resetPassword);
 
 // Protected user routes

@@ -11,9 +11,9 @@ import {
 import EmptyState from "@/components/shared/EmptyState.jsx";
 import ErrorBanner from "@/components/shared/ErrorBanner.jsx";
 import { getErrorMessage } from "@/services/apiClient.js";
-import { getEmployerProfile } from "@/services/employerService.js";
 import { getMyJobById, updateJob } from "@/services/jobService.js";
 import { useAuthStore } from "@/store/useAuthStore";
+import { useEmployerProfile } from "../hooks/useEmployerProfile.js";
 import JobPostForm from "../components/JobPostForm.jsx";
 
 const STATUS_STYLES = {
@@ -67,10 +67,13 @@ export default function EditJobPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const { profile } = useEmployerProfile();
 
-  const [institutionName, setInstitutionName] = useState(
-    user?.company_name || user?.full_name || "Your institution"
-  );
+  const institutionName =
+    profile?.company_name?.trim() ||
+    user?.company_name?.trim() ||
+    user?.full_name ||
+    "Your institution";
   const [loadState, setLoadState] = useState({
     job: null,
     loading: true,
@@ -82,7 +85,7 @@ export default function EditJobPage() {
   const [submitting, setSubmitting] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
-  // Fetch job details and employer profile in parallel
+  // Fetch job details
   useEffect(() => {
     let active = true;
 
@@ -94,43 +97,33 @@ export default function EditJobPage() {
       forbidden: false,
     });
 
-    Promise.allSettled([getMyJobById(id), getEmployerProfile()]).then(
-      ([jobResult, profileResult]) => {
+    getMyJobById(id)
+      .then((jobData) => {
         if (!active) return;
-
-        if (
-          profileResult.status === "fulfilled" &&
-          profileResult.value?.company_name
-        ) {
-          setInstitutionName(profileResult.value.company_name);
-        }
-
-        if (jobResult.status === "fulfilled") {
-          setLoadState({
-            job: jobResult.value,
-            loading: false,
-            error: null,
-            notFound: false,
-            forbidden: false,
-          });
-        } else {
-          const err = jobResult.reason;
-          const status = err?.response?.status;
-          setLoadState({
-            job: null,
-            loading: false,
-            error:
-              status === 404
-                ? "This job posting may have been deleted or never existed."
-                : status === 403
-                  ? "Your account does not have permission to modify this job posting."
-                  : getErrorMessage(err) || "Could not load job posting.",
-            notFound: status === 404,
-            forbidden: status === 403,
-          });
-        }
-      }
-    );
+        setLoadState({
+          job: jobData,
+          loading: false,
+          error: null,
+          notFound: false,
+          forbidden: false,
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        const status = err?.response?.status;
+        setLoadState({
+          job: null,
+          loading: false,
+          error:
+            status === 404
+              ? "This job posting may have been deleted or never existed."
+              : status === 403
+                ? "Your account does not have permission to modify this job posting."
+                : getErrorMessage(err) || "Could not load job posting.",
+          notFound: status === 404,
+          forbidden: status === 403,
+        });
+      });
 
     return () => {
       active = false;

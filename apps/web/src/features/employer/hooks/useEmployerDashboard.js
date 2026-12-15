@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "@/services/apiClient.js";
-import {
-  getEmployerJobs,
-  getEmployerProfile,
-} from "@/services/employerService.js";
+import { getEmployerJobs } from "@/services/employerService.js";
+import useEmployerProfile from "./useEmployerProfile.js";
 
 const PAGE_LIMIT = 100;
 
@@ -44,6 +42,14 @@ export async function fetchAllEmployerJobs() {
 }
 
 export default function useEmployerDashboard() {
+  const {
+    profile,
+    loading: profileLoading,
+    notFound: profileNotFound,
+    error: profileError,
+    refresh: refreshProfile,
+  } = useEmployerProfile();
+
   const [jobsState, setJobsState] = useState({
     jobs: [],
     totalJobs: 0,
@@ -51,7 +57,6 @@ export default function useEmployerDashboard() {
     loading: true,
     error: null,
   });
-  const [profile, setProfile] = useState(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -78,25 +83,22 @@ export default function useEmployerDashboard() {
         });
       });
 
-    getEmployerProfile()
-      .then((data) => {
-        if (active) setProfile(data || null);
-      })
-      .catch(() => {
-        // Newly created employers may not have an employer_profiles row yet (404)
-        if (active) setProfile(null);
-      });
-
     return () => {
       active = false;
     };
   }, [attempt]);
 
-  const retryJobs = useCallback(() => setAttempt((n) => n + 1), []);
+  const retryJobs = useCallback(() => {
+    setAttempt((n) => n + 1);
+    refreshProfile();
+  }, [refreshProfile]);
 
   return {
     ...jobsState,
     profile,
+    profileLoading,
+    profileNotFound,
+    profileError,
     retryJobs,
   };
 }

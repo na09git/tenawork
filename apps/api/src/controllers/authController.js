@@ -10,7 +10,7 @@ const {
   verifyToken,
   generateResetToken,
 } = require("../utils/generateTokens");
-const sendPasswordResetEmail = require("../utils/sendPasswordResetEmail"); // adjust path/name to yours
+const { sendPasswordResetEmail } = require("../utils/sendPasswordResetEmail");
 const { sendVerificationEmail } = require("../utils/sendVerificationEmail");
 
 const UPLOAD_DIR = "public/uploads/";
@@ -228,9 +228,10 @@ const forgotPassword = catchAsync(async (req, res, next) => {
     await sendPasswordResetEmail(user.email, token);
   }
 
-  res.json({
+  res.status(200).json({
     success: true,
-    message: "If that email is registered, a reset link has been sent",
+    message:
+      "If an account exists for that email, password reset instructions have been sent.",
   });
 });
 

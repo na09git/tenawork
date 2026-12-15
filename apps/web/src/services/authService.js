@@ -44,6 +44,11 @@ export function getSession() {
   }
 }
 
+export async function requestPasswordReset(email) {
+  const res = await api.post("/auth/forgot-password", { email });
+  return responseData(res);
+}
+
 export async function signOut() {
   try {
     const refreshToken = localStorage.getItem("tenawork.refreshToken");

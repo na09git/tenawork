@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
+import { useEmployerProfile } from "@/features/employer/hooks/useEmployerProfile.js";
 import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
 
@@ -36,6 +37,28 @@ export default function PublicNavbar() {
   const token = useAuthStore((s) => s.token);
   const isLoggedIn = Boolean(user && token);
   const isEmployee = isLoggedIn && user?.role === "EMPLOYEE";
+  const isEmployer = isLoggedIn && user?.role === "EMPLOYER";
+  const isAdmin = isLoggedIn && user?.role === "ADMIN";
+  const { profile: employerProfile } = useEmployerProfile();
+
+  const dashboardTo = isEmployee
+    ? "/pro/dashboard"
+    : isEmployer
+      ? "/employer/dashboard"
+      : isAdmin
+        ? "/admin/verifications"
+        : null;
+
+  const userLabel = isLoggedIn
+    ? isEmployer
+      ? employerProfile?.company_name?.trim() ||
+        user?.company_name?.trim() ||
+        user?.full_name ||
+        user?.email ||
+        ""
+      : user?.full_name || user?.email || ""
+    : "";
+
   const closeMenu = () => setMobileOpen(false);
 
   async function handleLogout() {
@@ -85,9 +108,17 @@ export default function PublicNavbar() {
         <div className="hidden items-center gap-3 lg:flex">
           {isLoggedIn ? (
             <>
-              {isEmployee && (
+              {userLabel && (
+                <span
+                  title={userLabel}
+                  className="max-w-[180px] truncate rounded-full bg-[#F5F8FC] px-3 py-1.5 text-xs font-semibold text-[#142D4E]"
+                >
+                  {userLabel}
+                </span>
+              )}
+              {dashboardTo && (
                 <Link
-                  to="/pro/dashboard"
+                  to={dashboardTo}
                   className="rounded-lg bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#18a999]"
                 >
                   Dashboard
@@ -183,9 +214,17 @@ export default function PublicNavbar() {
             <div className="mt-5 flex flex-col gap-3">
               {isLoggedIn ? (
                 <>
-                  {isEmployee && (
+                  {userLabel && (
+                    <p
+                      title={userLabel}
+                      className="truncate rounded-lg bg-[#F5F8FC] px-3.5 py-2.5 text-center text-xs font-semibold text-[#142D4E]"
+                    >
+                      {userLabel}
+                    </p>
+                  )}
+                  {dashboardTo && (
                     <Link
-                      to="/pro/dashboard"
+                      to={dashboardTo}
                       onClick={closeMenu}
                       className="w-full rounded-lg bg-[#142D4E] py-3 text-center text-sm font-semibold text-white"
                     >

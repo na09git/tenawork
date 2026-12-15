@@ -17,6 +17,7 @@ import { getErrorMessage } from "@/services/apiClient.js";
 import { updateEmployerProfile } from "@/services/employerService.js";
 import { submitVerificationDocuments } from "@/services/verificationService.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
+import { useEmployerProfileStore } from "@/store/useEmployerProfileStore.js";
 import DocumentDropzone from "../components/DocumentDropzone.jsx";
 
 const STEP_LABELS = [
@@ -37,7 +38,9 @@ export default function EmployerOnboardingPage() {
   const [error, setError] = useState(null);
 
   // Step 1
-  const [companyName, setCompanyName] = useState(user?.full_name || "");
+  const [companyName, setCompanyName] = useState(
+    user?.company_name || user?.full_name || "",
+  );
   const [location, setLocation] = useState("Addis Ababa");
   const [institutionType, setInstitutionType] = useState("Hospital");
 
@@ -61,11 +64,14 @@ export default function EmployerOnboardingPage() {
     setSaving(true);
     setError(null);
     try {
-      await updateEmployerProfile({
+      const saved = await updateEmployerProfile({
         companyName: companyName.trim(),
         location: location.trim(),
         institutionType,
       });
+      useEmployerProfileStore
+        .getState()
+        .setProfile(saved, user?.id ? String(user.id) : null);
       updateUser({ company_name: companyName.trim() });
       setStep(2);
     } catch (err) {

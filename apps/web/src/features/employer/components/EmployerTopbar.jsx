@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LogOut, Menu, User } from "lucide-react";
+import { Building2, ChevronDown, LogOut, Menu, User } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import TopbarMessageControls from "@/features/messaging/components/TopbarMessageControls.jsx";
 import { signOut } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
+import useEmployerProfile from "../hooks/useEmployerProfile.js";
 
 export function getEmployerPageTitle(pathname = "") {
   if (pathname.startsWith("/employer/jobs/new")) return "Post a job";
@@ -15,6 +16,7 @@ export function getEmployerPageTitle(pathname = "") {
   if (pathname.startsWith("/employer/candidates/")) return "Candidate profile";
   if (pathname.startsWith("/employer/messages")) return "Messages";
   if (pathname.startsWith("/employer/verification")) return "Verification";
+  if (pathname.startsWith("/employer/profile")) return "Institution profile";
   return "Overview";
 }
 
@@ -22,6 +24,7 @@ export default function EmployerTopbar({ onMenuOpen }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const user = useAuthStore((state) => state.user);
+  const { profile } = useEmployerProfile();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
 
@@ -39,7 +42,12 @@ export default function EmployerTopbar({ onMenuOpen }) {
   }, [accountOpen]);
 
   const pageTitle = getEmployerPageTitle(pathname);
-  const displayName = user?.full_name || user?.email || "Account";
+  const displayName =
+    profile?.company_name ||
+    user?.company_name ||
+    user?.full_name ||
+    user?.email ||
+    "Account";
 
   async function handleLogout() {
     setAccountOpen(false);
@@ -100,6 +108,14 @@ export default function EmployerTopbar({ onMenuOpen }) {
                   Employer account
                 </p>
               </div>
+              <Link
+                to="/employer/profile"
+                onClick={() => setAccountOpen(false)}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#142D4E] hover:bg-[#F5F8FC]"
+              >
+                <Building2 className="h-4 w-4 text-[#0F766E]" aria-hidden="true" />
+                Institution profile
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

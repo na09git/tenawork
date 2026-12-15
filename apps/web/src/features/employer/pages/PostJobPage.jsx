@@ -1,36 +1,23 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { getErrorMessage } from "@/services/apiClient.js";
-import { getEmployerProfile } from "@/services/employerService.js";
 import { createJob } from "@/services/jobService.js";
 import { useAuthStore } from "@/store/useAuthStore";
 import JobPostForm from "../components/JobPostForm.jsx";
+import useEmployerProfile from "../hooks/useEmployerProfile.js";
 
 export default function PostJobPage() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const [institutionName, setInstitutionName] = useState(
-    user?.company_name || user?.full_name || "Your institution",
-  );
+  const { profile } = useEmployerProfile();
+  const institutionName =
+    profile?.company_name ||
+    user?.company_name ||
+    user?.full_name ||
+    "Your institution";
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState(null);
-
-  useEffect(() => {
-    let active = true;
-    getEmployerProfile()
-      .then((profile) => {
-        if (active && profile?.company_name) {
-          setInstitutionName(profile.company_name);
-        }
-      })
-      .catch(() => {
-        // Ignore 404 when institution profile isn't created yet
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   async function handleCreate(payload) {
     setSubmitting(true);
@@ -60,17 +47,16 @@ export default function PostJobPage() {
           Create a job posting
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Publish an open clinical role and set the criteria used for AI
-          matching.
+          Publishing as <span className="font-semibold text-[#142D4E]">{institutionName}</span>.
+          Use the shared TenaWork role criteria so AI matching ranks qualified professionals accurately.
         </p>
       </div>
 
       <JobPostForm
         mode="create"
-        institutionName={institutionName}
-        onSubmit={handleCreate}
-        serverError={serverError}
         submitting={submitting}
+        serverError={serverError}
+        onSubmit={handleCreate}
       />
     </div>
   );
