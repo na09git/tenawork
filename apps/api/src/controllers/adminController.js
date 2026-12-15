@@ -2,10 +2,15 @@ const { pool } = require("../config/db");
 const { ADMIN_ROLES } = require("../constants/adminPermissions");
 const { REJECTION_REASON_CODES } = require("../constants/verificationWorkflow");
 const AuditLog = require("../repositories/auditLog.repository");
+const Impersonation = require("../repositories/impersonation.repository");
+const RefreshToken = require("../repositories/refreshToken.repository");
 const User = require("../repositories/user.repository");
 const Verification = require("../repositories/verification.repository");
 const { recordAdminAudit } = require("../services/auditService");
-const { notifyVerificationStatusChange } = require("../services/notification.service");
+const {
+  notifyAccountSuspensionChange,
+  notifyVerificationStatusChange,
+} = require("../services/notification.service");
 const { createSignedDocumentUrl } = require("../utils/signedDocumentUrl");
 const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
@@ -542,6 +547,380 @@ const runExpirySweep = catchAsync(async (req, res) => {
   });
 });
 
+const listUsersDirectory = catchAsync(async (req, res) => {
+  const {
+    role = "ALL",
+    status = "all",
+    verificationStatus = "",
+    subscriptionStatus = "",
+    q = "",
+    page = 1,
+    limit = 20,
+  } = req.query;
+
+  const result = await User.listDirectoryUsers({
+    role,
+    status,
+    verificationStatus,
+    subscriptionStatus,
+    q,
+    page,
+    limit,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: result.users,
+    pagination: result.pagination,
+  });
+});
+
+const getUserDirectoryDetail = catchAsync(async (req, res, next) => {
+  const { userId } = req.params;
+  const detail = await User.findDirectoryAccountDetail(userId);
+  if (!detail) {
+    return next(new ApiError("User account not found", 404));
+  }
+
+  res.status(200).json({
+    success: true,
+    data: detail,
+  });
+});
+
+const handleSuspensionTransition = (shouldSuspend) =>
+  catchAsync(async (req, res, next) => {
+    const { userId } = req.params;
+    const rawReason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+
+    if (String(userId) === String(req.user.id)) {
+      return next(
+        new ApiError("Administrators cannot suspend or reactivate their own account", 403),
+      );
+    }
+
+    if (!rawReason) {
+      return next(
+        new ApiError(
+          `A reason is required to ${shouldSuspend ? "suspend" : "reactivate"} a user account`,
+          400,
+        ),
+      );
+    }
+    if (rawReason.length > 500) {
+      return next(new ApiError("Reason must be 500 characters or fewer", 400));
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const target = await User.lockUserById(userId, client);
+      if (!target) {
+        await client.query("ROLLBACK");
+        return next(new ApiError("User account not found", 404));
+      }
+
+      if (target.role === "ADMIN") {
+        await client.query("ROLLBACK");
+        return next(
+          new ApiError("ADMIN accounts cannot be suspended from the user directory", 403),
+        );
+      }
+
+      if (shouldSuspend && target.is_suspended) {
+        await client.query("ROLLBACK");
+        return next(new ApiError("User account is already suspended", 409));
+      }
+      if (!shouldSuspend && !target.is_suspended) {
+        await client.query("ROLLBACK");
+        return next(new ApiError("User account is already active", 409));
+      }
+
+      const updated = await User.setUserSuspensionState(
+        userId,
+        {
+          isSuspended: shouldSuspend,
+          reason: rawReason,
+          adminUserId: req.adminActor.id,
+        },
+        client,
+      );
+
+      if (shouldSuspend) {
+        await RefreshToken.revokeAllForUser(userId, client);
+      }
+
+      await recordAdminAudit({
+        client,
+        req,
+        actor: req.adminActor,
+        action: shouldSuspend ? "user.suspended" : "user.reactivated",
+        targetType: "user",
+        targetId: target.id,
+        beforeValue: {
+          is_suspended: target.is_suspended,
+          suspended_at: target.suspended_at,
+        },
+        afterValue: {
+          is_suspended: updated.is_suspended,
+          suspended_at: updated.suspended_at,
+        },
+        reason: rawReason,
+        isMutation: true,
+      });
+
+      await notifyAccountSuspensionChange({
+        userId: target.id,
+        isSuspended: shouldSuspend,
+        dbClient: client,
+      });
+
+      await client.query("COMMIT");
+
+      res.status(200).json({
+        success: true,
+        message: shouldSuspend
+          ? "User account suspended"
+          : "User account reactivated",
+        data: updated,
+      });
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Ignore rollback failure
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+
+const suspendUser = handleSuspensionTransition(true);
+const reactivateUser = handleSuspensionTransition(false);
+
+const startSupportPreview = catchAsync(async (req, res, next) => {
+  const { targetUserId, reason } = req.body || {};
+  const trimmedReason = typeof reason === "string" ? reason.trim() : "";
+
+  if (!targetUserId) {
+    return next(new ApiError("targetUserId is required", 400));
+  }
+  if (trimmedReason.length < 5) {
+    return next(
+      new ApiError("A support reason of at least 5 characters is required to start Support Preview", 400),
+    );
+  }
+  if (trimmedReason.length > 500) {
+    return next(new ApiError("Reason must be 500 characters or fewer", 400));
+  }
+
+  const targetUser = await User.findById(targetUserId);
+  if (!targetUser) {
+    return next(new ApiError("Target user not found", 404));
+  }
+  if (targetUser.role === "ADMIN") {
+    return next(new ApiError("Support Preview is not permitted for ADMIN accounts", 403));
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const session = await Impersonation.createSession(
+      {
+        adminUserId: req.adminActor.id,
+        targetUserId: targetUser.id,
+        targetRole: targetUser.role,
+        reason: trimmedReason,
+      },
+      client,
+    );
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "impersonation.started",
+      targetType: "support_preview_session",
+      targetId: session.id,
+      beforeValue: null,
+      afterValue: {
+        sessionId: session.id,
+        targetUserId: targetUser.id,
+        targetRole: targetUser.role,
+        mode: session.mode,
+        expiresAt: session.expires_at,
+      },
+      reason: trimmedReason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+
+    res.status(201).json({
+      success: true,
+      data: {
+        sessionId: session.id,
+        targetUserId: targetUser.id,
+        targetRole: targetUser.role,
+        targetName: targetUser.full_name || targetUser.email,
+        targetEmail: targetUser.email,
+        mode: session.mode,
+        startedAt: session.started_at,
+        expiresAt: session.expires_at,
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const getSupportPreview = catchAsync(async (req, res, next) => {
+  const { sessionId } = req.params;
+  const section = String(req.query.section || "overview").trim().toLowerCase();
+
+  if (!Impersonation.PREVIEW_SECTIONS.includes(section)) {
+    return next(
+      new ApiError(
+        `Invalid preview section. Must be one of: ${Impersonation.PREVIEW_SECTIONS.join(", ")}`,
+        400,
+      ),
+    );
+  }
+
+  const session = await Impersonation.findSessionById(sessionId);
+  if (!session) {
+    return next(new ApiError("Support Preview session not found", 404));
+  }
+
+  if (String(session.admin_user_id) !== String(req.adminActor.id)) {
+    return next(
+      new ApiError("Forbidden: This Support Preview session belongs to another administrator", 403),
+    );
+  }
+
+  if (session.ended_at) {
+    return next(new ApiError("Support Preview session has already ended", 410));
+  }
+
+  if (new Date(session.expires_at).getTime() <= Date.now()) {
+    await Impersonation.endSession(session.id, { endedReason: "expired" });
+    return next(new ApiError("Support Preview session has expired", 410));
+  }
+
+  const preview = await Impersonation.buildCuratedSupportPreview({
+    targetUserId: session.target_user_id,
+    targetRole: session.target_role,
+    section,
+  });
+  if (!preview) {
+    return next(new ApiError("Target account no longer exists", 404));
+  }
+
+  await recordAdminAudit({
+    req,
+    actor: req.adminActor,
+    action: "impersonation.page_viewed",
+    targetType: "support_preview_session",
+    targetId: session.id,
+    beforeValue: null,
+    afterValue: {
+      section,
+      targetUserId: session.target_user_id,
+      targetRole: session.target_role,
+    },
+    reason: null,
+    isMutation: false,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      sessionId: session.id,
+      expiresAt: session.expires_at,
+      mode: session.mode,
+      ...preview,
+    },
+  });
+});
+
+const endSupportPreview = catchAsync(async (req, res, next) => {
+  const { sessionId } = req.params;
+  const reason =
+    typeof req.body?.reason === "string" && req.body.reason.trim()
+      ? req.body.reason.trim()
+      : "Support preview session ended";
+  const endedReason =
+    req.body?.expired === true ? "expired" : "manual_exit";
+
+  const session = await Impersonation.findSessionById(sessionId);
+  if (!session) {
+    return next(new ApiError("Support Preview session not found", 404));
+  }
+
+  if (
+    String(session.admin_user_id) !== String(req.adminActor.id) &&
+    req.adminRole !== "super_admin"
+  ) {
+    return next(new ApiError("Forbidden: You do not own this preview session", 403));
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const ended = await Impersonation.endSession(
+      session.id,
+      { endedReason },
+      client,
+    );
+
+    if (!session.ended_at) {
+      await recordAdminAudit({
+        client,
+        req,
+        actor: req.adminActor,
+        action: "impersonation.ended",
+        targetType: "support_preview_session",
+        targetId: session.id,
+        beforeValue: { ended_at: null },
+        afterValue: {
+          ended_at: ended?.ended_at,
+          ended_reason: ended?.ended_reason,
+          targetUserId: session.target_user_id,
+        },
+        reason,
+        isMutation: true,
+      });
+    }
+
+    await client.query("COMMIT");
+
+    res.status(200).json({
+      success: true,
+      message: "Support Preview ended",
+      data: ended,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = {
   getMyAdminPermissions,
   listAuditLogs,
@@ -553,4 +932,11 @@ module.exports = {
   getVerificationDocumentSignedUrl,
   reviewVerification,
   runExpirySweep,
+  listUsersDirectory,
+  getUserDirectoryDetail,
+  suspendUser,
+  reactivateUser,
+  startSupportPreview,
+  getSupportPreview,
+  endSupportPreview,
 };

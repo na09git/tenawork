@@ -99,6 +99,7 @@ const findByJobId = async (jobId) => {
        JOIN users u ON u.id = a.professional_id
        LEFT JOIN employee_profiles ep ON ep.user_id = a.professional_id
        WHERE a.job_id = $1
+         AND COALESCE(u.is_suspended, false) = false
        ORDER BY a.applied_at DESC`,
       [jobId],
     );

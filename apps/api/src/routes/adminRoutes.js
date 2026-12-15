@@ -10,6 +10,13 @@ const {
   getVerificationDocumentSignedUrl,
   reviewVerification,
   runExpirySweep,
+  listUsersDirectory,
+  getUserDirectoryDetail,
+  suspendUser,
+  reactivateUser,
+  startSupportPreview,
+  getSupportPreview,
+  endSupportPreview,
 } = require("../controllers/adminController");
 const {
   loadAdminContext,
@@ -81,6 +88,52 @@ router.patch(
   adminSensitiveLimiter,
   requireAdminPermission("verifications:review"),
   reviewVerification,
+);
+
+router.get(
+  "/users",
+  requireAdminPermission("users:read"),
+  listUsersDirectory,
+);
+
+router.get(
+  "/users/:userId",
+  requireAdminPermission("users:read"),
+  getUserDirectoryDetail,
+);
+
+router.post(
+  "/users/:userId/suspend",
+  adminSensitiveLimiter,
+  requireAdminPermission("users:suspend"),
+  suspendUser,
+);
+
+router.post(
+  "/users/:userId/reactivate",
+  adminSensitiveLimiter,
+  requireAdminPermission("users:suspend"),
+  reactivateUser,
+);
+
+router.post(
+  "/impersonation/start",
+  adminSensitiveLimiter,
+  requireAdminPermission("impersonation:start"),
+  startSupportPreview,
+);
+
+router.get(
+  "/impersonation/:sessionId/preview",
+  requireAdminPermission("impersonation:start"),
+  getSupportPreview,
+);
+
+router.post(
+  "/impersonation/:sessionId/end",
+  adminSensitiveLimiter,
+  requireAdminPermission("impersonation:start"),
+  endSupportPreview,
 );
 
 module.exports = router;

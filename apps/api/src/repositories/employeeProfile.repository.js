@@ -269,7 +269,8 @@ const findAllWithUsers = async () => {
     `SELECT p.*, u.email, u.full_name
      FROM employee_profiles p
      JOIN users u ON p.user_id = u.id
-     WHERE p.is_complete = true`,
+     WHERE p.is_complete = true
+       AND COALESCE(u.is_suspended, false) = false`,
   );
   return result.rows;
 };
@@ -305,7 +306,8 @@ const findCompleteCandidateById = async (candidateUserId) => {
        JOIN users u ON u.id = p.user_id
        WHERE p.user_id = $1
          AND u.role = 'EMPLOYEE'
-         AND p.is_complete = true`,
+         AND p.is_complete = true
+         AND COALESCE(u.is_suspended, false) = false`,
       [candidateUserId],
     );
     return result.rows[0] || null;

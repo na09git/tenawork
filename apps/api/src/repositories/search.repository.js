@@ -6,8 +6,10 @@ const searchForEmployee = async (userId, pattern, limit) => {
       `SELECT j.id, j.title, j.city, j.location, j.work_type,
               COALESCE(NULLIF(TRIM(ep.company_name), ''), 'Healthcare employer') AS company_name
        FROM jobs j
+       LEFT JOIN users u ON u.id = j.employer_id
        LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
        WHERE j.is_active = true
+         AND COALESCE(u.is_suspended, false) = false
          AND (
            j.title ILIKE $1
            OR COALESCE(j.city, j.location, '') ILIKE $1
@@ -127,6 +129,7 @@ const searchForEmployer = async (userId, pattern, limit) => {
        JOIN users u ON u.id = a.professional_id
        LEFT JOIN employee_profiles ep ON ep.user_id = u.id
        WHERE j.employer_id = $1
+         AND COALESCE(u.is_suspended, false) = false
          AND (
            COALESCE(u.full_name, '') ILIKE $2
            OR COALESCE(ep.profession, '') ILIKE $2
@@ -145,6 +148,7 @@ const searchForEmployer = async (userId, pattern, limit) => {
        JOIN users u ON u.id = ep.user_id
        WHERE u.role = 'EMPLOYEE'
          AND ep.is_complete = true
+         AND COALESCE(u.is_suspended, false) = false
          AND (
            COALESCE(u.full_name, '') ILIKE $1
            OR COALESCE(ep.profession, '') ILIKE $1
@@ -236,8 +240,10 @@ const searchForAdmin = async (pattern, limit) => {
       `SELECT j.id, j.title, j.city, j.location,
               COALESCE(NULLIF(TRIM(ep.company_name), ''), 'Healthcare employer') AS company_name
        FROM jobs j
+       LEFT JOIN users u ON u.id = j.employer_id
        LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
        WHERE j.is_active = true
+         AND COALESCE(u.is_suspended, false) = false
          AND (
            j.title ILIKE $1
            OR COALESCE(ep.company_name, '') ILIKE $1

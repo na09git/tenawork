@@ -1,9 +1,10 @@
 const jwt = require("jsonwebtoken");
+const User = require("../repositories/user.repository");
 const ApiError = require("../utils/apiError");
 const { verifyToken } = require("../utils/generateTokens");
 const extractToken = require("../utils/extractToken");
 
-const requireAuth = (req, res, next) => {
+const requireAuth = async (req, res, next) => {
   const token = extractToken(req);
   if (!token) {
     return next(new ApiError("Unauthorized: No token provided", 401));
@@ -20,13 +21,28 @@ const requireAuth = (req, res, next) => {
     return next(new ApiError(message, 401));
   }
 
+  const userId = payload.id || payload.sub;
+  try {
+    const authStatus = await User.findAuthStatusById(userId);
+    if (authStatus?.is_suspended === true) {
+      return next(
+        new ApiError(
+          "Your account has been suspended. Please contact support.",
+          403,
+        ),
+      );
+    }
+  } catch (err) {
+    return next(err);
+  }
+
   req.user = {
-    id: payload.id || payload.sub,
+    id: userId,
     email: payload.email,
     role: payload.role,
   };
 
-  next();
+  return next();
 };
 
 const authorize = (...allowedRoles) => {

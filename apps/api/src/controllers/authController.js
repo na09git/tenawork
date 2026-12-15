@@ -132,6 +132,15 @@ const login = catchAsync(async (req, res, next) => {
     return next(new ApiError("Invalid credentials", 401));
   }
 
+  if (user.is_suspended) {
+    return next(
+      new ApiError(
+        "Your account has been suspended. Please contact support.",
+        403,
+      ),
+    );
+  }
+
   delete user.password;
   const { accessToken } = await issueSessionForUser(user, res);
 
@@ -158,6 +167,15 @@ const refresh = catchAsync(async (req, res, next) => {
   if (!user) {
     clearRefreshCookie(res);
     return next(new ApiError("User no longer exists", 401));
+  }
+  if (user.is_suspended) {
+    clearRefreshCookie(res);
+    return next(
+      new ApiError(
+        "Your account has been suspended. Please contact support.",
+        403,
+      ),
+    );
   }
   delete user.password;
 

@@ -53,8 +53,9 @@ const findActiveById = async (jobId) => {
   const result = await query(
     `SELECT ${PUBLIC_JOB_COLUMNS}
      FROM jobs j
+     JOIN users u ON u.id = j.employer_id
      LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
-     WHERE j.id = $1 AND j.is_active = true`,
+     WHERE j.id = $1 AND j.is_active = true AND COALESCE(u.is_suspended, false) = false`,
     [jobId],
   );
   return result.rows[0] || null;
@@ -62,9 +63,13 @@ const findActiveById = async (jobId) => {
 
 const getAvailableCities = async () => {
   const result = await query(
-    `SELECT DISTINCT TRIM(city) AS city
-     FROM jobs
-     WHERE is_active = true AND city IS NOT NULL AND TRIM(city) <> ''
+    `SELECT DISTINCT TRIM(j.city) AS city
+     FROM jobs j
+     JOIN users u ON u.id = j.employer_id
+     WHERE j.is_active = true
+       AND COALESCE(u.is_suspended, false) = false
+       AND j.city IS NOT NULL
+       AND TRIM(j.city) <> ''
      ORDER BY city ASC`,
   );
   return result.rows.map((row) => row.city);
@@ -87,7 +92,7 @@ const findAllActive = async ({
   page = 1,
   limit = 10,
 } = {}) => {
-  const whereClauses = [`j.is_active = true`];
+  const whereClauses = [`j.is_active = true`, `COALESCE(u.is_suspended, false) = false`];
   const params = [];
 
   if (keyword && String(keyword).trim() !== "") {
@@ -198,6 +203,7 @@ const findAllActive = async ({
   const countResult = await query(
     `SELECT COUNT(*)::int AS total
      FROM jobs j
+     LEFT JOIN users u ON u.id = j.employer_id
      LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
      WHERE ${whereSql}`,
     params,
@@ -214,6 +220,7 @@ const findAllActive = async ({
   const dataSql = `
     SELECT ${PUBLIC_JOB_COLUMNS}
     FROM jobs j
+    LEFT JOIN users u ON u.id = j.employer_id
     LEFT JOIN employer_profiles ep ON ep.user_id = j.employer_id
     WHERE ${whereSql}
     ORDER BY ${orderBy}

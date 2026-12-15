@@ -356,6 +356,9 @@ test("GET /applications scopes strictly to req.user.id and returns isActive, cit
   };
 
   mockDbQuery = async (sql, params) => {
+    if (sql.includes("is_suspended")) {
+      return { rows: [{ id: params[0], is_suspended: false }] };
+    }
     assert.ok(sql.includes("WHERE a.professional_id = $1"));
     assert.ok(sql.includes("j.is_active AS job_is_active"));
     assert.ok(sql.includes("j.city AS job_city"));

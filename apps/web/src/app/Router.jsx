@@ -41,6 +41,7 @@ import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboar
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
 import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
+import UsersAndOrgsPage from "@/features/admin/pages/UsersAndOrgsPage.jsx";
 import AuditLogPage from "@/features/admin/pages/AuditLogPage.jsx";
 
 function RootLayout() {
@@ -154,6 +155,14 @@ export const router = createBrowserRouter([
                 element: (
                   <PermissionGuard permission="verifications:read" mode="route">
                     <VerificationsPage />
+                  </PermissionGuard>
+                ),
+              },
+              {
+                path: "users",
+                element: (
+                  <PermissionGuard permission="users:read" mode="route">
+                    <UsersAndOrgsPage />
                   </PermissionGuard>
                 ),
               },

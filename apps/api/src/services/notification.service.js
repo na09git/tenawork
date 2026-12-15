@@ -109,7 +109,42 @@ async function notifyVerificationStatusChange({
   return record;
 }
 
+async function notifyAccountSuspensionChange({
+  userId,
+  isSuspended,
+  dbClient = null,
+}) {
+  if (!userId) return null;
+
+  const type = isSuspended ? "account_suspended" : "account_reactivated";
+  const title = isSuspended
+    ? "Your TenaWork account has been suspended"
+    : "Your TenaWork account has been reactivated";
+  const message = isSuspended
+    ? "Your account access has been temporarily suspended. Please contact TenaWork support for assistance."
+    : "Your TenaWork account is active again and you can sign in normally.";
+
+  const record = await Notification.createNotification(
+    {
+      userId,
+      type,
+      title,
+      message,
+      link: null,
+      metadata: { isSuspended: Boolean(isSuspended) },
+    },
+    dbClient,
+  );
+
+  if (process.env.NODE_ENV === "development") {
+    console.info(`[DEV NOTIFICATION] user=${userId} type=${type}`);
+  }
+
+  return record;
+}
+
 module.exports = {
   buildVerificationAlertCopy,
   notifyVerificationStatusChange,
+  notifyAccountSuspensionChange,
 };

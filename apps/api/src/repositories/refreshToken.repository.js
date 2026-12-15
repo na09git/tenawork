@@ -165,9 +165,10 @@ const revokeFamilyByToken = async (rawToken) => {
   );
 };
 
-const revokeAllForUser = async (userId) => {
+const revokeAllForUser = async (userId, dbClient = null) => {
   if (!userId) return;
-  await query(
+  const exec = dbClient ? dbClient.query.bind(dbClient) : query;
+  await exec(
     `UPDATE refresh_tokens
      SET revoked_at = COALESCE(revoked_at, NOW()), replaced_by_id = NULL
      WHERE user_id = $1 AND revoked_at IS NULL`,
