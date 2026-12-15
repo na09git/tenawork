@@ -21,6 +21,8 @@ function normalize(row) {
     isActive: row.isActive !== false,
     coverLetter: typeof row.coverLetter === "string" ? row.coverLetter : "",
     dateApplied: row.dateApplied,
+    updatedAt: row.updatedAt || row.dateApplied || null,
+    statusHistory: Array.isArray(row.statusHistory) ? row.statusHistory : [],
     status: APPLICATION_STATUS_LABELS[key] ?? row.status,
     closed: key === "rejected" || key === "accepted",
     rejected: key === "rejected",

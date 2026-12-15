@@ -22,6 +22,7 @@ import ProProfile from "@/features/professional/pages/Profile";
 import EmployerLayout from "@/features/employer/components/EmployerLayout.jsx";
 import EmployerDashboardPage from "@/features/employer/pages/EmployerDashboardPage.jsx";
 import ActiveJobsPage from "@/features/employer/pages/ActiveJobsPage.jsx";
+import JobApplicantsPage from "@/features/employer/pages/JobApplicantsPage.jsx";
 import PostJobPage from "@/features/employer/pages/PostJobPage.jsx";
 import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
 import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
@@ -100,6 +101,7 @@ export const router = createBrowserRouter([
           { path: "jobs", element: <ActiveJobsPage /> },
           { path: "jobs/new", element: <PostJobPage /> },
           { path: "jobs/:id/edit", element: <EditJobPage /> },
+          { path: "jobs/:id/applications", element: <JobApplicantsPage /> },
           { path: "matches", element: <CandidateMatchingPage /> },
           { path: "candidates/:id", element: <CandidateProfilePage /> },
           { path: "messages", element: <MessagesPage /> },

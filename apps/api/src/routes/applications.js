@@ -3,8 +3,12 @@ const { body } = require("express-validator");
 const {
   createApplication,
   getApplications,
+  updateApplicationStatus,
 } = require("../controllers/applicationController");
-const requireAuth = require("../middleware/auth.middleware").requireAuth;
+const {
+  requireAuth,
+  authorize,
+} = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate");
 
 const router = express.Router();
@@ -25,5 +29,17 @@ router.post(
   createApplication,
 );
 router.get("/", getApplications);
+router.patch(
+  "/:id/status",
+  authorize("EMPLOYER"),
+  validate([
+    body("status")
+      .isIn(["REVIEWING", "SHORTLISTED", "ACCEPTED", "REJECTED"])
+      .withMessage(
+        "status must be one of: REVIEWING, SHORTLISTED, ACCEPTED, REJECTED",
+      ),
+  ]),
+  updateApplicationStatus,
+);
 
 module.exports = router;

@@ -18,6 +18,7 @@ export default function CandidateDossierDrawer({
   matchContext = null,
   jobId = null,
   fromUrl = "/employer/matches",
+  fallbackCandidate = null,
   onClose,
   returnFocusRef,
 }) {
@@ -174,6 +175,13 @@ export default function CandidateDossierDrawer({
         <div className="flex-1 overflow-y-auto p-5 sm:p-6">
           {loading ? (
             <LoadingSkeleton count={3} />
+          ) : notFound && fallbackCandidate ? (
+            <CandidateDossier
+              candidate={fallbackCandidate}
+              matchContext={matchContext}
+              jobId={jobId}
+              compact
+            />
           ) : notFound ? (
             <EmptyState
               title="Candidate profile not found"

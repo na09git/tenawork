@@ -9,6 +9,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 export function getEmployerPageTitle(pathname = "") {
   if (pathname.startsWith("/employer/jobs/new")) return "Post a job";
   if (/^\/employer\/jobs\/[^/]+\/edit/.test(pathname)) return "Edit job";
+  if (/^\/employer\/jobs\/[^/]+\/applications/.test(pathname)) return "Applicants";
   if (pathname.startsWith("/employer/jobs")) return "Job postings";
   if (pathname.startsWith("/employer/matches")) return "AI matching";
   if (pathname.startsWith("/employer/candidates/")) return "Candidate profile";

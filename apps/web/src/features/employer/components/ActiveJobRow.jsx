@@ -26,9 +26,12 @@ export default function ActiveJobRow({ job }) {
           >
             {isOpen ? "Open" : "Closed"}
           </span>
-          <p className="mt-1 text-xs text-slate-500">
+          <Link
+            to={`/employer/jobs/${job.id}/applications`}
+            className="mt-1 block text-xs font-semibold text-[#0F766E] hover:underline"
+          >
             {applicantCount} {applicantCount === 1 ? "applicant" : "applicants"}
-          </p>
+          </Link>
         </div>
 
         <Link

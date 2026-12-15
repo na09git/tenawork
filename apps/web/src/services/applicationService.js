@@ -14,9 +14,19 @@ export async function getApplications(params = {}) {
   return responseData(await api.get(APPLICATIONS_ENDPOINT, { params }));
 }
 
+// 3. Employer: Update an applicant's status (REVIEWING, SHORTLISTED, ACCEPTED, REJECTED)
+export async function updateApplicationStatus(applicationId, status) {
+  return responseData(
+    await api.patch(`${APPLICATIONS_ENDPOINT}/${applicationId}/status`, {
+      status,
+    }),
+  );
+}
+
 const applicationService = {
   createApplication,
   getApplications,
+  updateApplicationStatus,
 };
 
 export default applicationService;

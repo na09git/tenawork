@@ -24,7 +24,7 @@ export const PRO_LINKS = [
   { label: "Messages", to: "/pro/messages", icon: MessageSquare },
   { label: "AI Match Tuning", to: "/pro/preferences", icon: Sparkle },
   { label: "Verification", to: "/pro/verification", icon: ShieldCheck },
-  { label: "Profile", to: "/pro/profile", icon: User }
+  { label: "Profile", to: "/pro/profile", icon: User },
 ];
 
 const ITEM =
@@ -42,17 +42,15 @@ export default function ProSidebar({ onNavigate }) {
 
   return (
     <div className="px-[18px] py-[26px]">
-      <Link to="/" onClick={onNavigate} className="flex items-center gap-2.5">
+      <Link
+        to="/"
+        onClick={onNavigate}
+        className="flex items-center gap-2.5 px-1"
+      >
         <TenaWorkLogo />
       </Link>
-      <div className="mt-[22px] pt-[17px]">
-        <p className="text-xs font-bold text-[#152C4E]">
-          Professional workspace
-        </p>
-        <p className="mt-1 text-[11px] text-slate-500">Candidate workspace</p>
-      </div>
 
-      <nav aria-label="Workspace" className="mt-[22px] space-y-1">
+      <nav aria-label="Workspace" className="mt-12 space-y-1">
         {PRO_LINKS.map(({ label, to, icon: Icon }) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={linkClass}>
             <Icon className="h-[17px] w-[17px]" />

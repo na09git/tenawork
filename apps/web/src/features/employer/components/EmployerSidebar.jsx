@@ -31,23 +31,18 @@ export default function EmployerSidebar({ onNavigate }) {
 
   const totalUnread = countUnreadMessages(conversations);
 
-  const institutionName =
-    user?.company_name || user?.full_name || "Healthcare institution";
-
   return (
     <div className="px-[18px] py-[26px]">
       <Link
         to="/"
         aria-label="TenaWork home"
         onClick={onNavigate}
-        className="inline-flex items-center"
+        className="flex items-center gap-2.5 px-1"
       >
         <TenaWorkLogo />
       </Link>
 
-
-
-      <nav aria-label="Employer workspace" className="mt-5 space-y-1">
+      <nav aria-label="Employer workspace" className="mt-12 space-y-1">
         {EMPLOYER_LINKS.map(({ label, to, icon: Icon }) => (
           <NavLink key={to} to={to} onClick={onNavigate} className={linkClass}>
             <Icon className="h-[17px] w-[17px]" aria-hidden="true" />

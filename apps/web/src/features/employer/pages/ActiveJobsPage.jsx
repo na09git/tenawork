@@ -420,9 +420,11 @@ export default function ActiveJobsPage() {
                             : "border-slate-200 bg-slate-50/80 hover:bg-white"
                             }`}
                         >
-                          {/* Applicants pill, top right */}
-                          <div
-                            className={`absolute right-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-3 text-xs font-bold shadow-2xs ${isOpen
+                          {/* Applicants link pill, top right */}
+                          <Link
+                            to={`/employer/jobs/${job.id}/applications`}
+                            aria-label={`Review ${applicantCount} ${applicantCount === 1 ? "applicant" : "applicants"} for ${job.title}`}
+                            className={`absolute right-4 top-4 inline-flex h-9 items-center gap-1.5 rounded-xl border bg-white px-3 text-xs font-bold shadow-2xs transition hover:border-[#18A999] hover:text-[#0F766E] ${isOpen
                               ? "border-[#DCEAE8] text-[#142D4E]"
                               : "border-slate-200 text-slate-600"
                               }`}
@@ -433,7 +435,7 @@ export default function ActiveJobsPage() {
                             />
                             {applicantCount}{" "}
                             {applicantCount === 1 ? "applicant" : "applicants"}
-                          </div>
+                          </Link>
 
                           <div className="flex min-w-0 items-start gap-4">
                             {/* Initials tile */}
