@@ -18,6 +18,7 @@ const savedJobRoutes = require("./routes/savedJobs");
 const verificationRoutes = require("./routes/verificationRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const notificationRoutes = require("./routes/notifications");
+const taxonomyRoutes = require("./routes/taxonomy");
 const searchRoutes = require("./routes/search");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
@@ -127,6 +128,7 @@ app.use(`/api/${version}/conversations`, conversationRoutes);
 app.use(`/api/${version}/saved-jobs`, savedJobRoutes);
 app.use(`/api/${version}/verifications`, verificationRoutes);
 app.use(`/api/${version}/admin`, adminRoutes);
+app.use(`/api/${version}/taxonomy`, taxonomyRoutes);
 app.use(`/api/${version}/search`, searchRoutes);
 
 // 8. 404 Catch-All (Works in both Express 4 & Express 5 without wildcard syntax errors)

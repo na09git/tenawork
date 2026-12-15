@@ -4,6 +4,7 @@ const { REJECTION_REASON_CODES } = require("../constants/verificationWorkflow");
 const AuditLog = require("../repositories/auditLog.repository");
 const Impersonation = require("../repositories/impersonation.repository");
 const RefreshToken = require("../repositories/refreshToken.repository");
+const Taxonomy = require("../repositories/taxonomy.repository");
 const User = require("../repositories/user.repository");
 const Verification = require("../repositories/verification.repository");
 const { recordAdminAudit } = require("../services/auditService");
@@ -921,6 +922,346 @@ const endSupportPreview = catchAsync(async (req, res, next) => {
   }
 });
 
+const requireTaxonomyReason = (rawReason) => {
+  const trimmed = typeof rawReason === "string" ? rawReason.trim() : "";
+  if (trimmed.length < 5) {
+    throw new ApiError(
+      "A reason of at least 5 characters is required for taxonomy changes",
+      400,
+    );
+  }
+  if (trimmed.length > 500) {
+    throw new ApiError("Reason must be 500 characters or fewer", 400);
+  }
+  return trimmed;
+};
+
+const listTaxonomyTerms = catchAsync(async (req, res, next) => {
+  const category = req.query.category
+    ? String(req.query.category).trim().toLowerCase()
+    : "all";
+  const status = req.query.status
+    ? String(req.query.status).trim().toLowerCase()
+    : "all";
+  const q = req.query.q ? String(req.query.q).trim() : "";
+
+  if (
+    category !== "all" &&
+    !Taxonomy.TAXONOMY_CATEGORIES.includes(category)
+  ) {
+    return next(
+      new ApiError(
+        `category must be one of: ${Taxonomy.TAXONOMY_CATEGORIES.join(", ")}, or all`,
+        400,
+      ),
+    );
+  }
+  if (status !== "all" && !Taxonomy.TAXONOMY_STATUSES.includes(status)) {
+    return next(
+      new ApiError(
+        `status must be one of: ${Taxonomy.TAXONOMY_STATUSES.join(", ")}, or all`,
+        400,
+      ),
+    );
+  }
+
+  const terms = await Taxonomy.listAdminTerms({ category, status, q });
+  res.status(200).json({
+    success: true,
+    data: terms,
+  });
+});
+
+const getTaxonomyUsage = catchAsync(async (req, res, next) => {
+  const term = await Taxonomy.findTermById(req.params.termId);
+  if (!term) {
+    return next(new ApiError("Taxonomy term not found", 404));
+  }
+
+  const usage = await Taxonomy.computeUsageCountsForTerm(term);
+  res.status(200).json({
+    success: true,
+    data: {
+      termId: term.id,
+      category: term.category,
+      name: term.name,
+      status: term.status,
+      ...usage,
+    },
+  });
+});
+
+const getTaxonomyVersions = catchAsync(async (req, res, next) => {
+  const term = await Taxonomy.findTermById(req.params.termId);
+  if (!term) {
+    return next(new ApiError("Taxonomy term not found", 404));
+  }
+
+  const versions = await Taxonomy.listTermVersions(req.params.termId);
+  res.status(200).json({
+    success: true,
+    data: versions,
+  });
+});
+
+const createTaxonomyTerm = catchAsync(async (req, res, next) => {
+  const category = String(req.body?.category || "").trim().toLowerCase();
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  const synonyms = req.body?.synonyms;
+  const reason = requireTaxonomyReason(req.body?.reason);
+
+  if (!Taxonomy.TAXONOMY_CATEGORIES.includes(category)) {
+    return next(
+      new ApiError(
+        `category must be one of: ${Taxonomy.TAXONOMY_CATEGORIES.join(", ")}`,
+        400,
+      ),
+    );
+  }
+  if (!name || name.length > 150) {
+    return next(
+      new ApiError("Term name is required and must be 150 characters or fewer", 400),
+    );
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const created = await Taxonomy.createTerm(
+      { category, name, synonyms, reason, adminUser: req.adminActor },
+      client,
+    );
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "taxonomy.created",
+      targetType: "taxonomy_term",
+      targetId: created.id,
+      beforeValue: null,
+      afterValue: Taxonomy.formatTermSnapshot(created),
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      success: true,
+      message: "Taxonomy term created",
+      data: created,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    if (err.code === "23505") {
+      return next(
+        new ApiError("A term with this name or slug already exists in this category", 409),
+      );
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const updateTaxonomyTerm = catchAsync(async (req, res, next) => {
+  const { termId } = req.params;
+  const { name, synonyms } = req.body || {};
+  const reason = requireTaxonomyReason(req.body?.reason);
+
+  if (name === undefined && synonyms === undefined) {
+    return next(new ApiError("Provide name or synonyms to update", 400));
+  }
+  if (name !== undefined && (!String(name).trim() || String(name).trim().length > 150)) {
+    return next(
+      new ApiError("Term name must be non-empty and 150 characters or fewer", 400),
+    );
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await Taxonomy.updateTerm(
+      { termId, name, synonyms, reason, adminUser: req.adminActor },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("Taxonomy term not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "taxonomy.updated",
+      targetType: "taxonomy_term",
+      targetId: termId,
+      beforeValue: Taxonomy.formatTermSnapshot(outcome.previous),
+      afterValue: {
+        ...Taxonomy.formatTermSnapshot(outcome.updated),
+        rewrites: outcome.rewrites,
+      },
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(200).json({
+      success: true,
+      message: "Taxonomy term updated",
+      data: outcome.updated,
+      rewrites: outcome.rewrites,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    if (err.code === "23505") {
+      return next(
+        new ApiError("A term with this name or slug already exists in this category", 409),
+      );
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const handleTaxonomyStatus = (targetStatus) =>
+  catchAsync(async (req, res, next) => {
+    const { termId } = req.params;
+    const reason = requireTaxonomyReason(req.body?.reason);
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+
+      const outcome = await Taxonomy.changeTermStatus(
+        { termId, targetStatus, reason, adminUser: req.adminActor },
+        client,
+      );
+      if (outcome?.notFound) {
+        await client.query("ROLLBACK");
+        return next(new ApiError("Taxonomy term not found", 404));
+      }
+
+      await recordAdminAudit({
+        client,
+        req,
+        actor: req.adminActor,
+        action:
+          targetStatus === "deprecated"
+            ? "taxonomy.deprecated"
+            : "taxonomy.reactivated",
+        targetType: "taxonomy_term",
+        targetId: termId,
+        beforeValue: Taxonomy.formatTermSnapshot(outcome.previous),
+        afterValue: Taxonomy.formatTermSnapshot(outcome.updated),
+        reason,
+        isMutation: true,
+      });
+
+      await client.query("COMMIT");
+      res.status(200).json({
+        success: true,
+        message:
+          targetStatus === "deprecated"
+            ? "Taxonomy term deprecated"
+            : "Taxonomy term reactivated",
+        data: outcome.updated,
+      });
+    } catch (err) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Ignore rollback failure
+      }
+      throw err;
+    } finally {
+      client.release();
+    }
+  });
+
+const deprecateTaxonomyTerm = handleTaxonomyStatus("deprecated");
+const reactivateTaxonomyTerm = handleTaxonomyStatus("active");
+
+const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
+  const { termId } = req.params;
+  const { targetTermId } = req.body || {};
+  const reason = requireTaxonomyReason(req.body?.reason);
+
+  if (!targetTermId) {
+    return next(new ApiError("targetTermId is required", 400));
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await Taxonomy.mergeTerms(
+      {
+        sourceTermId: termId,
+        targetTermId,
+        reason,
+        adminUser: req.adminActor,
+      },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError(outcome.notFound, 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "taxonomy.merged",
+      targetType: "taxonomy_term",
+      targetId: termId,
+      beforeValue: Taxonomy.formatTermSnapshot(outcome.sourcePrevious),
+      afterValue: {
+        ...Taxonomy.formatTermSnapshot(outcome.sourceUpdated),
+        targetId: outcome.targetUpdated.id,
+        targetName: outcome.targetUpdated.name,
+        targetSynonymsAfter: outcome.targetUpdated.synonyms,
+        rewrites: outcome.rewrites,
+      },
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(200).json({
+      success: true,
+      message: "Taxonomy term merged",
+      data: {
+        source: outcome.sourceUpdated,
+        target: outcome.targetUpdated,
+        rewrites: outcome.rewrites,
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = {
   getMyAdminPermissions,
   listAuditLogs,
@@ -939,4 +1280,12 @@ module.exports = {
   startSupportPreview,
   getSupportPreview,
   endSupportPreview,
+  listTaxonomyTerms,
+  getTaxonomyUsage,
+  getTaxonomyVersions,
+  createTaxonomyTerm,
+  updateTaxonomyTerm,
+  deprecateTaxonomyTerm,
+  reactivateTaxonomyTerm,
+  mergeTaxonomyTerms,
 };

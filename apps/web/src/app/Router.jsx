@@ -42,6 +42,7 @@ import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
 import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
 import UsersAndOrgsPage from "@/features/admin/pages/UsersAndOrgsPage.jsx";
+import TaxonomyPage from "@/features/admin/pages/TaxonomyPage.jsx";
 import AuditLogPage from "@/features/admin/pages/AuditLogPage.jsx";
 
 function RootLayout() {
@@ -163,6 +164,14 @@ export const router = createBrowserRouter([
                 element: (
                   <PermissionGuard permission="users:read" mode="route">
                     <UsersAndOrgsPage />
+                  </PermissionGuard>
+                ),
+              },
+              {
+                path: "taxonomy",
+                element: (
+                  <PermissionGuard permission="taxonomy:manage" mode="route">
+                    <TaxonomyPage />
                   </PermissionGuard>
                 ),
               },

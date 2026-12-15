@@ -74,6 +74,44 @@ export async function endSupportPreview(sessionId, payload = {}) {
   );
 }
 
+export async function getTaxonomyTerms(params = {}) {
+  return responseData(await api.get("/admin/taxonomy", { params }));
+}
+
+export async function getTaxonomyTermUsage(termId) {
+  return responseData(await api.get(`/admin/taxonomy/${termId}/usage`));
+}
+
+export async function getTaxonomyTermVersions(termId) {
+  return responseData(await api.get(`/admin/taxonomy/${termId}/versions`));
+}
+
+export async function createTaxonomyTerm(payload) {
+  return responseData(await api.post("/admin/taxonomy", payload));
+}
+
+export async function updateTaxonomyTerm(termId, payload) {
+  return responseData(await api.patch(`/admin/taxonomy/${termId}`, payload));
+}
+
+export async function deprecateTaxonomyTerm(termId, reason) {
+  return responseData(
+    await api.post(`/admin/taxonomy/${termId}/deprecate`, { reason }),
+  );
+}
+
+export async function reactivateTaxonomyTerm(termId, reason) {
+  return responseData(
+    await api.post(`/admin/taxonomy/${termId}/reactivate`, { reason }),
+  );
+}
+
+export async function mergeTaxonomyTerms(termId, payload) {
+  return responseData(
+    await api.post(`/admin/taxonomy/${termId}/merge`, payload),
+  );
+}
+
 const adminService = {
   getMyAdminPermissions,
   getAuditLogs,
@@ -86,6 +124,14 @@ const adminService = {
   startSupportPreview,
   getSupportPreview,
   endSupportPreview,
+  getTaxonomyTerms,
+  getTaxonomyTermUsage,
+  getTaxonomyTermVersions,
+  createTaxonomyTerm,
+  updateTaxonomyTerm,
+  deprecateTaxonomyTerm,
+  reactivateTaxonomyTerm,
+  mergeTaxonomyTerms,
 };
 
 export default adminService;

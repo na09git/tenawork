@@ -17,6 +17,14 @@ const {
   startSupportPreview,
   getSupportPreview,
   endSupportPreview,
+  listTaxonomyTerms,
+  getTaxonomyUsage,
+  getTaxonomyVersions,
+  createTaxonomyTerm,
+  updateTaxonomyTerm,
+  deprecateTaxonomyTerm,
+  reactivateTaxonomyTerm,
+  mergeTaxonomyTerms,
 } = require("../controllers/adminController");
 const {
   loadAdminContext,
@@ -134,6 +142,59 @@ router.post(
   adminSensitiveLimiter,
   requireAdminPermission("impersonation:start"),
   endSupportPreview,
+);
+
+router.get(
+  "/taxonomy",
+  requireAdminPermission("taxonomy:manage"),
+  listTaxonomyTerms,
+);
+
+router.get(
+  "/taxonomy/:termId/usage",
+  requireAdminPermission("taxonomy:manage"),
+  getTaxonomyUsage,
+);
+
+router.get(
+  "/taxonomy/:termId/versions",
+  requireAdminPermission("taxonomy:manage"),
+  getTaxonomyVersions,
+);
+
+router.post(
+  "/taxonomy",
+  adminSensitiveLimiter,
+  requireAdminPermission("taxonomy:manage"),
+  createTaxonomyTerm,
+);
+
+router.patch(
+  "/taxonomy/:termId",
+  adminSensitiveLimiter,
+  requireAdminPermission("taxonomy:manage"),
+  updateTaxonomyTerm,
+);
+
+router.post(
+  "/taxonomy/:termId/deprecate",
+  adminSensitiveLimiter,
+  requireAdminPermission("taxonomy:manage"),
+  deprecateTaxonomyTerm,
+);
+
+router.post(
+  "/taxonomy/:termId/reactivate",
+  adminSensitiveLimiter,
+  requireAdminPermission("taxonomy:manage"),
+  reactivateTaxonomyTerm,
+);
+
+router.post(
+  "/taxonomy/:termId/merge",
+  adminSensitiveLimiter,
+  requireAdminPermission("taxonomy:manage"),
+  mergeTaxonomyTerms,
 );
 
 module.exports = router;
