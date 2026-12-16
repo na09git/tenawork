@@ -27,6 +27,7 @@ import {
   updateTaxonomyTerm,
 } from "@/services/adminService.js";
 import { getErrorMessage } from "@/services/apiClient.js";
+import TaxonomyView from "../components/TaxonomyView";
 
 export const CATEGORY_TABS = [
   { value: "specialty", label: "Specialties" },
@@ -125,7 +126,9 @@ export default function TaxonomyPage() {
   function openEditModal(term) {
     setFormModal({ mode: "edit", term });
     setFormName(term.name || "");
-    setFormSynonyms(Array.isArray(term.synonyms) ? term.synonyms.join(", ") : "");
+    setFormSynonyms(
+      Array.isArray(term.synonyms) ? term.synonyms.join(", ") : "",
+    );
     setFormReason("");
     setFormError("");
   }
@@ -262,9 +265,7 @@ export default function TaxonomyPage() {
       });
       const rw = result?.rewrites || {};
       const jobsPart =
-        rw.jobs === null || rw.jobs === undefined
-          ? ""
-          : `, ${rw.jobs} jobs`;
+        rw.jobs === null || rw.jobs === undefined ? "" : `, ${rw.jobs} jobs`;
       setNotice(
         `Merged '${mergeModal.sourceTerm.name}' into '${result?.target?.name || "target"}' (${rw.profiles ?? 0} profiles${jobsPart} rewritten).`,
       );
@@ -299,231 +300,37 @@ export default function TaxonomyPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#0F766E]">
-            <Tags className="h-4 w-4" aria-hidden="true" />
-            Super Admin Governance
-          </div>
-          <h1 className="mt-1 text-2xl font-extrabold text-[#142D4E]">
-            Clinical Taxonomy
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage specialties, license types, and languages with synonyms, safe merges, deprecation, and versioned diffs.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={loadTerms}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7EFF7] bg-white px-3.5 py-2 text-xs font-bold text-[#142D4E] hover:bg-[#F5F8FC] disabled:opacity-60"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#142D4E] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#0F766E]"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            Add term
-          </button>
-        </div>
-      </header>
-
-      {notice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-[#18A999]/30 bg-[#DDF5F0] px-4 py-3 text-xs font-bold text-[#0F766E]"
-        >
-          <span>{notice}</span>
-          <button
-            type="button"
-            onClick={() => setNotice("")}
-            aria-label="Dismiss notice"
-            className="rounded p-1 hover:bg-white/60"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Category tabs & filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Taxonomy categories" className="flex flex-wrap gap-1.5">
-          {CATEGORY_TABS.map((tab) => {
-            const active = category === tab.value;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setCategory(tab.value)}
-                className={`rounded-lg px-3.5 py-2 text-xs font-bold transition ${
-                  active
-                    ? "bg-[#142D4E] text-white"
-                    : "border border-[#E7EFF7] bg-white text-slate-600 hover:text-[#142D4E]"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2 rounded-lg border border-[#E7EFF7] bg-white px-3 py-1.5">
-            <Search className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search taxonomy terms"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search name or synonym..."
-              className="w-44 bg-transparent text-xs text-[#142D4E] placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
-          <select
-            aria-label="Filter taxonomy status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-[#E7EFF7] bg-white px-3 py-1.5 text-xs font-semibold text-[#142D4E]"
-          >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="deprecated">Deprecated</option>
-            <option value="merged">Merged</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Terms list */}
-      {loading ? (
-        <LoadingSkeleton count={3} />
-      ) : error ? (
-        <ErrorBanner message={error} onRetry={loadTerms} />
-      ) : terms.length === 0 ? (
-        <EmptyState
-          title="No taxonomy terms found"
-          message="Try adjusting the search or add a new term to this category."
-        />
-      ) : (
-        <ul className="divide-y divide-[#E7EFF7] rounded-xl border border-[#E7EFF7] bg-white">
-          {terms.map((term) => (
-            <li key={term.id} className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-extrabold text-[#142D4E]">
-                      {term.name}
-                    </h2>
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                        TAXONOMY_STATUS_STYLES[term.status] ||
-                        TAXONOMY_STATUS_STYLES.active
-                      }`}
-                    >
-                      {term.status}
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">
-                      v{term.version}
-                    </span>
-                    {term.status === "merged" && term.merged_into_name && (
-                      <span className="text-xs font-semibold text-slate-500">
-                        → {term.merged_into_name}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="text-xs font-medium text-slate-600">
-                    {formatUsageSummary(term.usage)}
-                  </p>
-
-                  {Array.isArray(term.synonyms) && term.synonyms.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <span className="text-[11px] font-semibold text-slate-400">
-                        Synonyms:
-                      </span>
-                      {term.synonyms.map((syn) => (
-                        <span
-                          key={syn}
-                          className="rounded-md border border-[#E7EFF7] bg-[#F5F8FC] px-2 py-0.5 text-[11px] font-medium text-[#142D4E]"
-                        >
-                          {syn}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openVersionsDrawer(term)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#E7EFF7] px-2.5 py-1.5 text-xs font-semibold text-[#142D4E] hover:bg-[#F5F8FC]"
-                  >
-                    <History className="h-3.5 w-3.5" aria-hidden="true" />
-                    History
-                  </button>
-
-                  {term.status !== "merged" && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(term)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#E7EFF7] px-2.5 py-1.5 text-xs font-semibold text-[#142D4E] hover:bg-[#F5F8FC]"
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        Edit
-                      </button>
-
-                      {term.status === "active" ? (
-                        <button
-                          type="button"
-                          onClick={() => openStatusModal("deprecate", term)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                        >
-                          <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-                          Deprecate
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openStatusModal("reactivate", term)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#18A999]/40 bg-[#DDF5F0]/70 px-2.5 py-1.5 text-xs font-bold text-[#0F766E] hover:bg-[#DDF5F0]"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                          Reactivate
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => openMergeModal(term)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#142D4E] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#0F766E]"
-                      >
-                        <GitMerge className="h-3.5 w-3.5" aria-hidden="true" />
-                        Merge
-                      </button>
-                    </>
-                  )}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
+      <TaxonomyView
+        tabs={CATEGORY_TABS}
+        category={category}
+        onCategory={setCategory}
+        statusFilter={statusFilter}
+        onStatus={setStatusFilter}
+        searchQuery={searchQuery}
+        onSearch={setSearchQuery}
+        terms={terms}
+        loading={loading}
+        error={error}
+        notice={notice}
+        onDismissNotice={() => setNotice("")}
+        formatUsage={formatUsageSummary}
+        onRefresh={loadTerms}
+        onCreate={openCreateModal}
+        onHistory={openVersionsDrawer}
+        onEdit={openEditModal}
+        onStatusChange={openStatusModal}
+        onMerge={openMergeModal}
+      />
       {/* Create / Edit Modal */}
       {formModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={formModal.mode === "create" ? "Add taxonomy term" : "Edit taxonomy term"}
+          aria-label={
+            formModal.mode === "create"
+              ? "Add taxonomy term"
+              : "Edit taxonomy term"
+          }
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#142D4E]/45 p-4 backdrop-blur-[2px]"
         >
           <form
@@ -547,7 +354,10 @@ export default function TaxonomyPage() {
             </div>
 
             <div>
-              <label htmlFor="tax-term-name" className="block text-xs font-bold text-[#142D4E]">
+              <label
+                htmlFor="tax-term-name"
+                className="block text-xs font-bold text-[#142D4E]"
+              >
                 Canonical Name <span className="text-red-600">*</span>
               </label>
               <input
@@ -562,7 +372,10 @@ export default function TaxonomyPage() {
             </div>
 
             <div>
-              <label htmlFor="tax-term-synonyms" className="block text-xs font-bold text-[#142D4E]">
+              <label
+                htmlFor="tax-term-synonyms"
+                className="block text-xs font-bold text-[#142D4E]"
+              >
                 Synonyms (comma-separated)
               </label>
               <input
@@ -576,8 +389,12 @@ export default function TaxonomyPage() {
             </div>
 
             <div>
-              <label htmlFor="tax-term-reason" className="block text-xs font-bold text-[#142D4E]">
-                Change Reason (audit log) <span className="text-red-600">*</span>
+              <label
+                htmlFor="tax-term-reason"
+                className="block text-xs font-bold text-[#142D4E]"
+              >
+                Change Reason (audit log){" "}
+                <span className="text-red-600">*</span>
               </label>
               <textarea
                 id="tax-term-reason"
@@ -630,7 +447,9 @@ export default function TaxonomyPage() {
             : "Restores this term to active selection without modifying existing profile or job values."
         }
         confirmLabel={
-          statusModal?.mode === "deprecate" ? "Deprecate term" : "Reactivate term"
+          statusModal?.mode === "deprecate"
+            ? "Deprecate term"
+            : "Reactivate term"
         }
         minLength={5}
         loading={statusSaving}
@@ -677,19 +496,27 @@ export default function TaxonomyPage() {
                 Impact: {formatUsageSummary(mergeModal.usage)}
               </p>
               <p className="mt-1">
-                Matching profiles and jobs will be rewritten to the target term, and &lsquo;{mergeModal.sourceTerm.name}&rsquo; will become a synonym on the target.
+                Matching profiles and jobs will be rewritten to the target term,
+                and &lsquo;{mergeModal.sourceTerm.name}&rsquo; will become a
+                synonym on the target.
               </p>
             </div>
 
             <div>
-              <label htmlFor="merge-target-select" className="block text-xs font-bold text-[#142D4E]">
+              <label
+                htmlFor="merge-target-select"
+                className="block text-xs font-bold text-[#142D4E]"
+              >
                 Target active term <span className="text-red-600">*</span>
               </label>
               <select
                 id="merge-target-select"
                 value={mergeModal.targetTermId}
                 onChange={(e) =>
-                  setMergeModal((prev) => ({ ...prev, targetTermId: e.target.value }))
+                  setMergeModal((prev) => ({
+                    ...prev,
+                    targetTermId: e.target.value,
+                  }))
                 }
                 className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E]"
               >
@@ -702,7 +529,10 @@ export default function TaxonomyPage() {
             </div>
 
             <div>
-              <label htmlFor="merge-reason-input" className="block text-xs font-bold text-[#142D4E]">
+              <label
+                htmlFor="merge-reason-input"
+                className="block text-xs font-bold text-[#142D4E]"
+              >
                 Merge Reason (audit log) <span className="text-red-600">*</span>
               </label>
               <textarea
@@ -811,7 +641,8 @@ export default function TaxonomyPage() {
                     <p className="text-slate-600">
                       <strong className="text-[#142D4E]">By:</strong>{" "}
                       {v.changed_by_email || "System"} ·{" "}
-                      <strong className="text-[#142D4E]">Reason:</strong> {v.reason}
+                      <strong className="text-[#142D4E]">Reason:</strong>{" "}
+                      {v.reason}
                     </p>
 
                     <DiffViewer before={v.before_value} after={v.after_value} />

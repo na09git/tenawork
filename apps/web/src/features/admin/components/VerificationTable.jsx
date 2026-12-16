@@ -1,3 +1,4 @@
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   Building2,
@@ -40,6 +41,13 @@ const STATUS_LABELS = {
   rejected: "Rejected",
   expired: "Expired",
   unverified: "Unverified",
+};
+
+// New rows fade in; rows that stay after a search don't move or flash.
+const rowMotion = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  transition: { duration: 0.3, ease: "easeOut" },
 };
 
 export function formatSlaDuration(hours) {
@@ -91,13 +99,20 @@ export default function VerificationTable({
               type="button"
               aria-selected={active}
               onClick={() => onFilterChange("status", tab.value)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+              className={`relative rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
                 active
-                  ? "bg-[#142D4E] text-white"
-                  : "border border-[#E7EFF7] bg-white text-slate-600 hover:bg-[#F5F8FC] hover:text-[#142D4E]"
+                  ? "border-transparent !bg-transparent !text-white"
+                  : "border-[#E7EFF7] bg-white text-slate-600 hover:bg-[#F5F8FC] hover:text-[#142D4E]"
               }`}
             >
-              {tab.label}
+              {active && (
+                <motion.span
+                  layoutId="status-tab-pill"
+                  className="absolute -inset-px rounded-lg bg-[#0dbeaf]"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                />
+              )}
+              <span className="relative z-10">{tab.label}</span>
             </button>
           );
         })}
@@ -106,11 +121,17 @@ export default function VerificationTable({
       {/* Attribute filter controls */}
       <div className="grid gap-3 rounded-xl border border-[#E7EFF7] bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div>
-          <label htmlFor="verif-search" className="block text-xs font-semibold text-[#142D4E]">
+          <label
+            htmlFor="verif-search"
+            className="block text-xs font-semibold text-[#142D4E]"
+          >
             Search applicant, email, license
           </label>
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-[#E7EFF7] bg-[#F5F8FC] px-3 py-2 focus-within:border-[#18A999]">
-            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <div className="mt-1 flex items-center gap-2 rounded-lg border border-[#E7EFF7] bg-[#F5F8FC] px-3 py-2 transition focus-within:border-[#0dbeaf] focus-within:ring-2 focus-within:ring-[#0dbeaf]/20">
+            <Search
+              className="h-3.5 w-3.5 shrink-0 text-slate-400"
+              aria-hidden="true"
+            />
             <input
               id="verif-search"
               type="search"
@@ -123,14 +144,17 @@ export default function VerificationTable({
         </div>
 
         <div>
-          <label htmlFor="verif-role" className="block text-xs font-semibold text-[#142D4E]">
+          <label
+            htmlFor="verif-role"
+            className="block text-xs font-semibold text-[#142D4E]"
+          >
             Account role
           </label>
           <select
             id="verif-role"
             value={filters.role}
             onChange={(e) => onFilterChange("role", e.target.value)}
-            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] focus:border-[#18A999] focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] focus:border-[#0dbeaf] focus:outline-none"
           >
             <option value="ALL">All accounts</option>
             <option value="EMPLOYEE">Professionals</option>
@@ -139,7 +163,10 @@ export default function VerificationTable({
         </div>
 
         <div>
-          <label htmlFor="verif-license-type" className="block text-xs font-semibold text-[#142D4E]">
+          <label
+            htmlFor="verif-license-type"
+            className="block text-xs font-semibold text-[#142D4E]"
+          >
             License / Facility type
           </label>
           <input
@@ -148,12 +175,15 @@ export default function VerificationTable({
             value={filters.licenseType}
             onChange={(e) => onFilterChange("licenseType", e.target.value)}
             placeholder="e.g. Nurse, Physician, Hospital"
-            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] placeholder:text-slate-400 focus:border-[#18A999] focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] placeholder:text-slate-400 focus:border-[#0dbeaf] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="verif-region" className="block text-xs font-semibold text-[#142D4E]">
+          <label
+            htmlFor="verif-region"
+            className="block text-xs font-semibold text-[#142D4E]"
+          >
             Region / City
           </label>
           <input
@@ -162,12 +192,15 @@ export default function VerificationTable({
             value={filters.region}
             onChange={(e) => onFilterChange("region", e.target.value)}
             placeholder="e.g. Addis Ababa"
-            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] placeholder:text-slate-400 focus:border-[#18A999] focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] placeholder:text-slate-400 focus:border-[#0dbeaf] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="verif-age" className="block text-xs font-semibold text-[#142D4E]">
+          <label
+            htmlFor="verif-age"
+            className="block text-xs font-semibold text-[#142D4E]"
+          >
             Queue age / Expiry
           </label>
           <div className="mt-1 flex items-center gap-2">
@@ -175,7 +208,7 @@ export default function VerificationTable({
               id="verif-age"
               value={filters.age}
               onChange={(e) => onFilterChange("age", e.target.value)}
-              className="w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] focus:border-[#18A999] focus:outline-none"
+              className="w-full rounded-lg border border-[#E7EFF7] bg-white px-3 py-2 text-xs text-[#142D4E] focus:border-[#0dbeaf] focus:outline-none"
             >
               <option value="">Oldest first (all ages)</option>
               <option value="sla_breached">SLA Breached (&gt; 24h)</option>
@@ -183,13 +216,14 @@ export default function VerificationTable({
               <option value="expiring_soon">Expiring soon / Expired</option>
             </select>
             {hasFilters && (
-              <button
+              <motion.button
+                {...rowMotion}
                 type="button"
                 onClick={onResetFilters}
                 className="shrink-0 rounded-lg border border-[#E7EFF7] px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-[#F5F8FC]"
               >
                 Reset
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
@@ -200,21 +234,23 @@ export default function VerificationTable({
       ) : error ? (
         <ErrorBanner message={error} onRetry={onRetry} />
       ) : items.length === 0 ? (
-        <EmptyState
-          title="No verification records match"
-          message="There are no submissions matching the current queue status and filters."
-          action={
-            hasFilters ? (
-              <button
-                type="button"
-                onClick={onResetFilters}
-                className="rounded-lg bg-[#142D4E] px-4 py-2 text-xs font-bold text-white"
-              >
-                Clear filters
-              </button>
-            ) : null
-          }
-        />
+        <motion.div {...rowMotion}>
+          <EmptyState
+            title="No verification records match"
+            message="There are no submissions matching the current queue status and filters."
+            action={
+              hasFilters ? (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="rounded-lg !bg-[#0dbeaf] px-4 py-2 text-xs font-bold !text-white"
+                >
+                  Clear filters
+                </button>
+              ) : null
+            }
+          />
+        </motion.div>
       ) : (
         <>
           {/* Desktop table */}
@@ -233,34 +269,49 @@ export default function VerificationTable({
               <tbody className="divide-y divide-[#E7EFF7]">
                 {items.map((item) => {
                   const isClaimedByMe =
-                    item.claim && String(item.claim.adminId) === String(currentAdminId);
+                    item.claim &&
+                    String(item.claim.adminId) === String(currentAdminId);
                   const claiming =
                     actionKey === `${item.role}-${item.profileId}-claim`;
 
                   return (
-                    <tr
+                    <motion.tr
                       key={`${item.role}-${item.profileId}`}
-                      className="transition hover:bg-[#F5F8FC]/70"
+                      {...rowMotion}
+                      className="transition-colors hover:bg-[#F5F8FC]/70"
                     >
                       <td className="px-4 py-3.5 align-top">
                         <div className="flex items-start gap-2.5">
                           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F0F7] text-[#142D4E]">
                             {item.role === "EMPLOYER" ? (
-                              <Building2 className="h-4 w-4" aria-hidden="true" />
+                              <Building2
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <Stethoscope className="h-4 w-4" aria-hidden="true" />
+                              <Stethoscope
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
                             )}
                           </span>
                           <div>
-                            <p className="font-bold text-[#142D4E]">{item.name}</p>
-                            <p className="text-[11px] text-slate-500">{item.email}</p>
+                            <p className="font-bold text-[#142D4E]">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {item.email}
+                            </p>
                           </div>
                         </div>
                       </td>
 
                       <td className="px-4 py-3.5 align-top">
                         <p className="font-semibold text-[#142D4E]">
-                          {item.licenseType || (item.role === "EMPLOYER" ? "Facility" : "Clinician")}
+                          {item.licenseType ||
+                            (item.role === "EMPLOYER"
+                              ? "Facility"
+                              : "Clinician")}
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {item.region || "Region not specified"}
@@ -297,10 +348,12 @@ export default function VerificationTable({
                         <div className="space-y-1.5">
                           <span
                             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              STATUS_BADGES[item.verificationStatus] || STATUS_BADGES.unverified
+                              STATUS_BADGES[item.verificationStatus] ||
+                              STATUS_BADGES.unverified
                             }`}
                           >
-                            {STATUS_LABELS[item.verificationStatus] || item.verificationStatus}
+                            {STATUS_LABELS[item.verificationStatus] ||
+                              item.verificationStatus}
                           </span>
                           {item.claim && (
                             <p className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-800">
@@ -325,9 +378,15 @@ export default function VerificationTable({
                             }`}
                           >
                             {item.slaBreached ? (
-                              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                              <AlertTriangle
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
                             ) : (
-                              <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                              <Clock
+                                className="h-3.5 w-3.5 text-slate-400"
+                                aria-hidden="true"
+                              />
                             )}
                             {formatSlaDuration(item.slaAgeHours)}
                           </span>
@@ -346,27 +405,28 @@ export default function VerificationTable({
 
                       <td className="px-4 py-3.5 text-right align-top">
                         <div className="inline-flex items-center justify-end gap-2">
-                          {canReview && item.verificationStatus === "submitted" && (
-                            <button
-                              type="button"
-                              disabled={Boolean(actionKey)}
-                              onClick={() => onClaim(item)}
-                              className="rounded-lg border border-[#18A999]/40 bg-[#DDF5F0]/70 px-2.5 py-1.5 text-xs font-bold text-[#0F766E] transition hover:bg-[#DDF5F0] disabled:opacity-50"
-                            >
-                              {claiming ? "Claiming..." : "Claim"}
-                            </button>
-                          )}
+                          {canReview &&
+                            item.verificationStatus === "submitted" && (
+                              <button
+                                type="button"
+                                disabled={Boolean(actionKey)}
+                                onClick={() => onClaim(item)}
+                                className="rounded-lg border border-[#18A999]/40 bg-[#DDF5F0]/70 px-2.5 py-1.5 text-xs font-bold text-[#0F766E] transition hover:bg-[#DDF5F0] disabled:opacity-50"
+                              >
+                                {claiming ? "Claiming..." : "Claim"}
+                              </button>
+                            )}
                           <button
                             type="button"
                             onClick={() => onInspect(item)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#142D4E] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#0F766E]"
+                            className="inline-flex items-center gap-1 rounded-lg !bg-[#0dbeaf] px-3 py-1.5 text-xs font-bold !text-white transition hover:!bg-[#14d3c3] active:scale-95"
                           >
                             <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                             Inspect
                           </button>
                         </div>
                       </td>
-                    </tr>
+                    </motion.tr>
                   );
                 })}
               </tbody>
@@ -376,28 +436,40 @@ export default function VerificationTable({
           {/* Mobile card list */}
           <ul className="space-y-3 md:hidden">
             {items.map((item) => (
-              <li
+              <motion.li
                 key={`${item.role}-${item.profileId}`}
+                {...rowMotion}
                 className="rounded-xl border border-[#E7EFF7] bg-white p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-bold text-[#142D4E]">{item.name}</p>
+                    <p className="text-sm font-bold text-[#142D4E]">
+                      {item.name}
+                    </p>
                     <p className="text-xs text-slate-500">
-                      {item.role} · {item.licenseType || "General"} · {item.region || "No region"}
+                      {item.role} · {item.licenseType || "General"} ·{" "}
+                      {item.region || "No region"}
                     </p>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      STATUS_BADGES[item.verificationStatus] || STATUS_BADGES.unverified
+                      STATUS_BADGES[item.verificationStatus] ||
+                      STATUS_BADGES.unverified
                     }`}
                   >
-                    {STATUS_LABELS[item.verificationStatus] || item.verificationStatus}
+                    {STATUS_LABELS[item.verificationStatus] ||
+                      item.verificationStatus}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className={item.slaBreached ? "font-bold text-red-700" : "text-slate-600"}>
+                  <span
+                    className={
+                      item.slaBreached
+                        ? "font-bold text-red-700"
+                        : "text-slate-600"
+                    }
+                  >
                     Queue age: {formatSlaDuration(item.slaAgeHours)}
                     {item.slaBreached ? " (SLA Breached)" : ""}
                   </span>
@@ -422,12 +494,12 @@ export default function VerificationTable({
                   <button
                     type="button"
                     onClick={() => onInspect(item)}
-                    className="flex-1 rounded-lg bg-[#142D4E] py-2 text-xs font-bold text-white"
+                    className="flex-1 rounded-lg !bg-[#0dbeaf] py-2 text-xs font-bold !text-white"
                   >
                     Inspect credentials
                   </button>
                 </div>
-              </li>
+              </motion.li>
             ))}
           </ul>
         </>
