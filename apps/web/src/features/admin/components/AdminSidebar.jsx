@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { Cpu, ScrollText, ShieldAlert, ShieldCheck, Tags, Users } from "lucide-react";
+import { Cpu, LayoutDashboard, ScrollText, ShieldAlert, ShieldCheck, Tags, Users } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAdminPermissions } from "@/features/admin/hooks/useAdminPermissions.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
@@ -12,6 +12,12 @@ export const ADMIN_ROLE_LABELS = {
 };
 
 export const ADMIN_LINKS = [
+  {
+    label: "Overview",
+    to: "/admin/overview",
+    icon: LayoutDashboard,
+    permission: "overview:read",
+  },
   {
     label: "Verification queue",
     to: "/admin/verifications",

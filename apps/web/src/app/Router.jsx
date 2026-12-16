@@ -39,7 +39,10 @@ import VerificationPage from "@/features/verification/pages/VerificationPage.jsx
 import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
 import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboardingPage.jsx";
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
+import { getVisibleAdminNavLinks } from "@/features/admin/components/AdminSidebar.jsx";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
+import useAdminPermissions from "@/features/admin/hooks/useAdminPermissions.js";
+import AdminOverviewPage from "@/features/admin/pages/AdminOverviewPage.jsx";
 import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
 import UsersAndOrgsPage from "@/features/admin/pages/UsersAndOrgsPage.jsx";
 import AiGovernancePage from "@/features/admin/pages/AiGovernancePage.jsx";
@@ -64,6 +67,25 @@ function RedirectProJobDetails() {
   const { id } = useParams();
   const { search } = useLocation();
   return <Navigate to={`/jobs/${id}${search}`} replace />;
+}
+
+function AdminIndexRedirect() {
+  const { loaded, loading, hasPermission } = useAdminPermissions();
+  if (!loaded || loading) {
+    return null;
+  }
+  if (hasPermission("overview:read")) {
+    return <Navigate to="/admin/overview" replace />;
+  }
+  const firstVisible = getVisibleAdminNavLinks(hasPermission)[0];
+  if (firstVisible) {
+    return <Navigate to={firstVisible.to} replace />;
+  }
+  return (
+    <PermissionGuard permission="overview:read" mode="route">
+      <AdminOverviewPage />
+    </PermissionGuard>
+  );
 }
 
 export const router = createBrowserRouter([
@@ -151,7 +173,15 @@ export const router = createBrowserRouter([
             path: "/admin",
             element: <AdminLayout />,
             children: [
-              { index: true, element: <Navigate to="verifications" replace /> },
+              { index: true, element: <AdminIndexRedirect /> },
+              {
+                path: "overview",
+                element: (
+                  <PermissionGuard permission="overview:read" mode="route">
+                    <AdminOverviewPage />
+                  </PermissionGuard>
+                ),
+              },
               {
                 path: "verifications",
                 element: (

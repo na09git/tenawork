@@ -1,6 +1,7 @@
 const express = require("express");
 const {
   getMyAdminPermissions,
+  getAdminOverview,
   listAuditLogs,
   listAdmins,
   updateAdminRole,
@@ -47,6 +48,12 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get("/me/permissions", loadAdminContext, getMyAdminPermissions);
+
+router.get(
+  "/overview",
+  requireAdminPermission("overview:read"),
+  getAdminOverview,
+);
 
 router.get(
   "/audit-logs",

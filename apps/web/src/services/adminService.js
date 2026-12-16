@@ -156,6 +156,14 @@ export async function debugAiMatch(payload) {
   return responseData(await api.post("/admin/ai/debug", payload));
 }
 
+export async function getAdminOverview({ refresh = false } = {}) {
+  return responseData(
+    await api.get("/admin/overview", {
+      params: refresh ? { refresh: "1" } : undefined,
+    }),
+  );
+}
+
 const adminService = {
   getMyAdminPermissions,
   getAuditLogs,

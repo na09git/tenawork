@@ -2,6 +2,7 @@ const { pool } = require("../config/db");
 const { ADMIN_ROLES } = require("../constants/adminPermissions");
 const { REJECTION_REASON_CODES } = require("../constants/verificationWorkflow");
 const AuditLog = require("../repositories/auditLog.repository");
+const AdminOverview = require("../repositories/adminOverview.repository");
 const AiConfig = require("../repositories/aiConfig.repository");
 const Impersonation = require("../repositories/impersonation.repository");
 const RefreshToken = require("../repositories/refreshToken.repository");
@@ -37,6 +38,19 @@ const getMyAdminPermissions = catchAsync(async (req, res) => {
       admin_role: req.adminRole || null,
       permissions: req.adminPermissions || [],
     },
+  });
+});
+
+const getAdminOverview = catchAsync(async (req, res) => {
+  const bypassCache = String(req.query?.refresh || "").trim() === "1";
+  const overview = await AdminOverview.getAdminOverviewData(
+    req.adminPermissions || [],
+    { bypassCache },
+  );
+
+  res.status(200).json({
+    success: true,
+    data: overview,
   });
 });
 
@@ -1700,6 +1714,7 @@ const debugAiMatch = catchAsync(async (req, res, next) => {
 
 module.exports = {
   getMyAdminPermissions,
+  getAdminOverview,
   listAuditLogs,
   listAdmins,
   updateAdminRole,
