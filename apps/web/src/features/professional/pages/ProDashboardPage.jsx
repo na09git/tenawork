@@ -499,7 +499,7 @@ export default function ProDashboardPage() {
                   Boolean(savedJobsHook.pendingIds[String(jobId)])
                 }
                 badge={<MatchBadge score={job.score} />}
-                rationale={<MatchRationaleBox breakdown={job.breakdown} />}
+                rationale={<MatchRationaleBox breakdown={job.breakdown} weights={job.weights} />}
               />
             </div>
           );

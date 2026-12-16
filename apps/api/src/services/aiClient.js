@@ -95,15 +95,22 @@ const normalizeMatchesResponse = (payload) => {
   return { matches };
 };
 
-const matchEmployee = async (preferences, jobs) => {
+const matchEmployee = async (preferences, jobs, engineConfig = null) => {
   try {
     const formattedPreferences = formatPreferencesForAi(preferences);
     const formattedJobs = Array.isArray(jobs) ? jobs.map(formatJobForAi) : [];
-
-    const response = await aiClient.post("/match/employee", {
+    const body = {
       preferences: formattedPreferences,
       jobs: formattedJobs,
-    });
+    };
+    if (engineConfig?.weights) {
+      body.weights = engineConfig.weights;
+    }
+    if (engineConfig?.model_key || engineConfig?.modelKey) {
+      body.model_key = engineConfig.model_key || engineConfig.modelKey;
+    }
+
+    const response = await aiClient.post("/match/employee", body);
     return normalizeMatchesResponse(response.data);
   } catch (error) {
     const status = error.response?.status
@@ -117,17 +124,24 @@ const matchEmployee = async (preferences, jobs) => {
   }
 };
 
-const matchEmployer = async (desiredProfile, candidates) => {
+const matchEmployer = async (desiredProfile, candidates, engineConfig = null) => {
   try {
     const formattedDesired = formatPreferencesForAi(desiredProfile);
     const formattedCandidates = Array.isArray(candidates)
       ? candidates.map(formatPreferencesForAi)
       : [];
-
-    const response = await aiClient.post("/match/employer", {
+    const body = {
       desired_profile: formattedDesired,
       candidates: formattedCandidates,
-    });
+    };
+    if (engineConfig?.weights) {
+      body.weights = engineConfig.weights;
+    }
+    if (engineConfig?.model_key || engineConfig?.modelKey) {
+      body.model_key = engineConfig.model_key || engineConfig.modelKey;
+    }
+
+    const response = await aiClient.post("/match/employer", body);
     return normalizeMatchesResponse(response.data);
   } catch (error) {
     const status = error.response?.status

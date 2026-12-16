@@ -2,11 +2,25 @@ const { pool } = require("../config/db");
 const { ADMIN_ROLES } = require("../constants/adminPermissions");
 const { REJECTION_REASON_CODES } = require("../constants/verificationWorkflow");
 const AuditLog = require("../repositories/auditLog.repository");
+const AiConfig = require("../repositories/aiConfig.repository");
 const Impersonation = require("../repositories/impersonation.repository");
 const RefreshToken = require("../repositories/refreshToken.repository");
 const Taxonomy = require("../repositories/taxonomy.repository");
 const User = require("../repositories/user.repository");
 const Verification = require("../repositories/verification.repository");
+const {
+  ALLOWED_MODELS,
+  BASE_WEIGHT_KEYS,
+  BONUS_WEIGHT_KEY,
+  PROTECTED_ATTRIBUTE_KEYS,
+  WEIGHT_DEFINITIONS,
+  isSecondApproverRequired,
+} = require("../constants/aiGovernance");
+const {
+  debugMatchPair,
+  listDebugOptions,
+  runDeterministicSimulation,
+} = require("../services/aiGovernance.service");
 const { recordAdminAudit } = require("../services/auditService");
 const {
   notifyAccountSuspensionChange,
@@ -1262,6 +1276,428 @@ const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
   }
 });
 
+const requireAiReason = (rawReason) => {
+  const trimmed = typeof rawReason === "string" ? rawReason.trim() : "";
+  if (trimmed.length < 5) {
+    throw new ApiError(
+      "A reason of at least 5 characters is required for AI governance actions",
+      400,
+    );
+  }
+  if (trimmed.length > 500) {
+    throw new ApiError("Reason must be 500 characters or fewer", 400);
+  }
+  return trimmed;
+};
+
+const listAiConfigs = catchAsync(async (_req, res) => {
+  const [publishedConfig, { configs, simulations }] = await Promise.all([
+    AiConfig.getPublishedConfigWithFallback(),
+    AiConfig.listConfigs(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      publishedConfig,
+      configs,
+      simulations,
+      weightDefinitions: WEIGHT_DEFINITIONS,
+      baseWeightKeys: BASE_WEIGHT_KEYS,
+      bonusWeightKey: BONUS_WEIGHT_KEY,
+      allowedModels: ALLOWED_MODELS,
+      protectedAttributes: PROTECTED_ATTRIBUTE_KEYS,
+      secondApproverRequired: isSecondApproverRequired(),
+    },
+  });
+});
+
+const createAiDraft = catchAsync(async (req, res) => {
+  const { name, modelKey, weights } = req.body || {};
+  const reason = requireAiReason(req.body?.reason);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const created = await AiConfig.createDraft(
+      { name, modelKey, weights, reason, adminUser: req.adminActor },
+      client,
+    );
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.created",
+      targetType: "ai_engine_config",
+      targetId: created.id,
+      beforeValue: null,
+      afterValue: AiConfig.formatConfigSnapshot(created),
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(201).json({
+      success: true,
+      message: "AI scoring draft created",
+      data: created,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const updateAiDraft = catchAsync(async (req, res, next) => {
+  const { configId } = req.params;
+  const { name, modelKey, weights } = req.body || {};
+  const reason = requireAiReason(req.body?.reason);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await AiConfig.updateDraft(
+      { configId, name, modelKey, weights, reason },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("AI configuration not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.updated",
+      targetType: "ai_engine_config",
+      targetId: outcome.updated.id,
+      beforeValue: AiConfig.formatConfigSnapshot(outcome.previous),
+      afterValue: AiConfig.formatConfigSnapshot(outcome.updated),
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(200).json({
+      success: true,
+      message: "AI configuration draft updated",
+      data: outcome.updated,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const simulateAiConfig = catchAsync(async (req, res, next) => {
+  const { configId } = req.params;
+  const candidateConfig = await AiConfig.findConfigById(configId);
+  if (!candidateConfig) {
+    return next(new ApiError("AI configuration not found", 404));
+  }
+  if (!["draft", "simulated"].includes(candidateConfig.status)) {
+    return next(
+      new ApiError(
+        `Only draft or simulated configurations can be simulated (current status: '${candidateConfig.status}')`,
+        409,
+      ),
+    );
+  }
+
+  const baselineConfig = await AiConfig.getPublishedConfigWithFallback();
+  const simulation = await runDeterministicSimulation({
+    candidateConfig,
+    baselineConfig,
+  });
+
+  const auditReason =
+    typeof req.body?.reason === "string" && req.body.reason.trim().length >= 5
+      ? req.body.reason.trim().slice(0, 500)
+      : `Simulated v${candidateConfig.version_number} (${candidateConfig.model_key}) impact against ${simulation.sampleSize} pairs`;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await AiConfig.recordSimulationResult(
+      {
+        configId: candidateConfig.id,
+        expectedHash: candidateConfig.config_hash,
+        sampleSize: simulation.sampleSize,
+        metrics: simulation.metrics,
+        resultsPreview: simulation.resultsPreview,
+        adminUser: req.adminActor,
+      },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("AI configuration not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.simulated",
+      targetType: "ai_engine_config",
+      targetId: outcome.updated.id,
+      beforeValue: AiConfig.formatConfigSnapshot(outcome.previous),
+      afterValue: {
+        ...AiConfig.formatConfigSnapshot(outcome.updated),
+        simulationMetrics: simulation.metrics,
+      },
+      reason: auditReason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(200).json({
+      success: true,
+      message: "Simulation completed",
+      data: {
+        config: outcome.updated,
+        simulationRun: outcome.simulationRun,
+      },
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const approveAiConfig = catchAsync(async (req, res, next) => {
+  const { configId } = req.params;
+  const auditReason =
+    typeof req.body?.reason === "string" && req.body.reason.trim().length >= 5
+      ? req.body.reason.trim().slice(0, 500)
+      : "Second-approver sign-off after simulation";
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await AiConfig.approveConfig(
+      { configId, adminUser: req.adminActor },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("AI configuration not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.approved",
+      targetType: "ai_engine_config",
+      targetId: outcome.updated.id,
+      beforeValue: AiConfig.formatConfigSnapshot(outcome.previous),
+      afterValue: AiConfig.formatConfigSnapshot(outcome.updated),
+      reason: auditReason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    res.status(200).json({
+      success: true,
+      message: "AI configuration approved for publish",
+      data: outcome.updated,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const publishAiConfig = catchAsync(async (req, res, next) => {
+  const { configId } = req.params;
+  const reason = requireAiReason(req.body?.reason);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await AiConfig.publishConfig(
+      { configId, reason, adminUser: req.adminActor },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("AI configuration not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.published",
+      targetType: "ai_engine_config",
+      targetId: outcome.published.id,
+      beforeValue: AiConfig.formatConfigSnapshot(outcome.previousPublished),
+      afterValue: AiConfig.formatConfigSnapshot(outcome.published),
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    AiConfig.invalidatePublishedConfigCache();
+
+    res.status(200).json({
+      success: true,
+      message: `Published AI config v${outcome.published.version_number}`,
+      data: outcome.published,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    if (err.code === "23505") {
+      return next(
+        new ApiError("Another configuration was published concurrently; retry publish", 409),
+      );
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const rollbackAiConfig = catchAsync(async (req, res, next) => {
+  const { configId } = req.params;
+  const reason = requireAiReason(req.body?.reason);
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const outcome = await AiConfig.rollbackToConfig(
+      { sourceConfigId: configId, reason, adminUser: req.adminActor },
+      client,
+    );
+    if (outcome?.notFound) {
+      await client.query("ROLLBACK");
+      return next(new ApiError("Source AI configuration not found", 404));
+    }
+
+    await recordAdminAudit({
+      client,
+      req,
+      actor: req.adminActor,
+      action: "ai_config.rolled_back",
+      targetType: "ai_engine_config",
+      targetId: outcome.published.id,
+      beforeValue: AiConfig.formatConfigSnapshot(outcome.previousPublished),
+      afterValue: {
+        ...AiConfig.formatConfigSnapshot(outcome.published),
+        rolledBackFromVersion: outcome.sourceConfig.version_number,
+      },
+      reason,
+      isMutation: true,
+    });
+
+    await client.query("COMMIT");
+    AiConfig.invalidatePublishedConfigCache();
+
+    res.status(200).json({
+      success: true,
+      message: `Rolled back to v${outcome.sourceConfig.version_number} as new v${outcome.published.version_number}`,
+      data: outcome.published,
+    });
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Ignore rollback failure
+    }
+    if (err.code === "23505") {
+      return next(
+        new ApiError("Concurrent publish/rollback detected; please retry", 409),
+      );
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+});
+
+const getAiDebugOptions = catchAsync(async (_req, res) => {
+  const options = await listDebugOptions();
+  res.status(200).json({
+    success: true,
+    data: options,
+  });
+});
+
+const debugAiMatch = catchAsync(async (req, res, next) => {
+  const { employeeUserId, jobId, configId, weights, modelKey } = req.body || {};
+  const activeConfig = await AiConfig.getPublishedConfigWithFallback();
+
+  let selectedConfig = null;
+  if (configId) {
+    const found = await AiConfig.findConfigById(configId);
+    if (!found) {
+      return next(new ApiError("Selected AI configuration not found", 404));
+    }
+    selectedConfig = {
+      id: found.id,
+      version_number: Number(found.version_number),
+      modelKey: modelKey || found.model_key,
+      weights: weights || found.weights,
+    };
+  } else if (weights || modelKey) {
+    selectedConfig = {
+      id: null,
+      version_number: null,
+      modelKey: modelKey || activeConfig.model_key,
+      weights: weights || activeConfig.weights,
+    };
+  }
+
+  const result = await debugMatchPair({
+    employeeUserId,
+    jobId,
+    configOverride: selectedConfig,
+    activeConfig,
+  });
+
+  res.status(200).json({
+    success: true,
+    data: result,
+  });
+});
+
 module.exports = {
   getMyAdminPermissions,
   listAuditLogs,
@@ -1288,4 +1724,13 @@ module.exports = {
   deprecateTaxonomyTerm,
   reactivateTaxonomyTerm,
   mergeTaxonomyTerms,
+  listAiConfigs,
+  createAiDraft,
+  updateAiDraft,
+  simulateAiConfig,
+  approveAiConfig,
+  publishAiConfig,
+  rollbackAiConfig,
+  getAiDebugOptions,
+  debugAiMatch,
 };

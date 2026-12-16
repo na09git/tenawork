@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { ScrollText, ShieldAlert, ShieldCheck, Tags, Users } from "lucide-react";
+import { Cpu, ScrollText, ShieldAlert, ShieldCheck, Tags, Users } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAdminPermissions } from "@/features/admin/hooks/useAdminPermissions.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
@@ -29,6 +29,12 @@ export const ADMIN_LINKS = [
     to: "/admin/taxonomy",
     icon: Tags,
     permission: "taxonomy:manage",
+  },
+  {
+    label: "AI Governance",
+    to: "/admin/ai",
+    icon: Cpu,
+    permission: "ai:read",
   },
   {
     label: "Audit logs",

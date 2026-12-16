@@ -112,6 +112,50 @@ export async function mergeTaxonomyTerms(termId, payload) {
   );
 }
 
+export async function getAiGovernanceConfigs() {
+  return responseData(await api.get("/admin/ai/configs"));
+}
+
+export async function createAiDraft(payload) {
+  return responseData(await api.post("/admin/ai/configs", payload));
+}
+
+export async function updateAiDraft(configId, payload) {
+  return responseData(await api.patch(`/admin/ai/configs/${configId}`, payload));
+}
+
+export async function simulateAiConfig(configId, payload = {}) {
+  return responseData(
+    await api.post(`/admin/ai/configs/${configId}/simulate`, payload),
+  );
+}
+
+export async function approveAiConfig(configId, payload = {}) {
+  return responseData(
+    await api.post(`/admin/ai/configs/${configId}/approve`, payload),
+  );
+}
+
+export async function publishAiConfig(configId, payload) {
+  return responseData(
+    await api.post(`/admin/ai/configs/${configId}/publish`, payload),
+  );
+}
+
+export async function rollbackAiConfig(configId, payload) {
+  return responseData(
+    await api.post(`/admin/ai/configs/${configId}/rollback`, payload),
+  );
+}
+
+export async function getAiDebugOptions() {
+  return responseData(await api.get("/admin/ai/debug-options"));
+}
+
+export async function debugAiMatch(payload) {
+  return responseData(await api.post("/admin/ai/debug", payload));
+}
+
 const adminService = {
   getMyAdminPermissions,
   getAuditLogs,

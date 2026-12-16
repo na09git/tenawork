@@ -25,6 +25,15 @@ const {
   deprecateTaxonomyTerm,
   reactivateTaxonomyTerm,
   mergeTaxonomyTerms,
+  listAiConfigs,
+  createAiDraft,
+  updateAiDraft,
+  simulateAiConfig,
+  approveAiConfig,
+  publishAiConfig,
+  rollbackAiConfig,
+  getAiDebugOptions,
+  debugAiMatch,
 } = require("../controllers/adminController");
 const {
   loadAdminContext,
@@ -195,6 +204,66 @@ router.post(
   adminSensitiveLimiter,
   requireAdminPermission("taxonomy:manage"),
   mergeTaxonomyTerms,
+);
+
+router.get(
+  "/ai/configs",
+  requireAdminPermission("ai:read"),
+  listAiConfigs,
+);
+
+router.get(
+  "/ai/debug-options",
+  requireAdminPermission("ai:read"),
+  getAiDebugOptions,
+);
+
+router.post(
+  "/ai/debug",
+  requireAdminPermission("ai:read"),
+  debugAiMatch,
+);
+
+router.post(
+  "/ai/configs",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:simulate"),
+  createAiDraft,
+);
+
+router.patch(
+  "/ai/configs/:configId",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:simulate"),
+  updateAiDraft,
+);
+
+router.post(
+  "/ai/configs/:configId/simulate",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:simulate"),
+  simulateAiConfig,
+);
+
+router.post(
+  "/ai/configs/:configId/approve",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:publish"),
+  approveAiConfig,
+);
+
+router.post(
+  "/ai/configs/:configId/publish",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:publish"),
+  publishAiConfig,
+);
+
+router.post(
+  "/ai/configs/:configId/rollback",
+  adminSensitiveLimiter,
+  requireAdminPermission("ai:publish"),
+  rollbackAiConfig,
 );
 
 module.exports = router;

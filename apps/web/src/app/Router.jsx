@@ -42,6 +42,7 @@ import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
 import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
 import UsersAndOrgsPage from "@/features/admin/pages/UsersAndOrgsPage.jsx";
+import AiGovernancePage from "@/features/admin/pages/AiGovernancePage.jsx";
 import TaxonomyPage from "@/features/admin/pages/TaxonomyPage.jsx";
 import AuditLogPage from "@/features/admin/pages/AuditLogPage.jsx";
 
@@ -172,6 +173,14 @@ export const router = createBrowserRouter([
                 element: (
                   <PermissionGuard permission="taxonomy:manage" mode="route">
                     <TaxonomyPage />
+                  </PermissionGuard>
+                ),
+              },
+              {
+                path: "ai",
+                element: (
+                  <PermissionGuard permission="ai:read" mode="route">
+                    <AiGovernancePage />
                   </PermissionGuard>
                 ),
               },

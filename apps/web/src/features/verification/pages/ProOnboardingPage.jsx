@@ -30,6 +30,7 @@ import {
 import { getErrorMessage } from "@/services/apiClient.js";
 import { updateEmployeeProfile } from "@/services/employeeService.js";
 import { submitVerificationDocuments } from "@/services/verificationService.js";
+import { useAuthStore } from "@/store/useAuthStore.js";
 import { useProfileStore } from "@/store/useProfileStore.js";
 import { getSafeInternalPath } from "@/utils/safeRedirect.js";
 import DocumentDropzone from "../components/DocumentDropzone.jsx";
@@ -138,6 +139,18 @@ export default function ProOnboardingPage() {
     }
   }
 
+  function syncSavedProfile(saved) {
+    if (!saved) return;
+    const currentUser = useAuthStore.getState().user;
+    useProfileStore
+      .getState()
+      .setProfileData(saved, currentUser?.id ?? null, { notFound: false });
+    useAuthStore.getState().updateUser({
+      profileCompletion: saved.profileCompletion,
+      clinical_specialty: saved.clinical_specialty,
+    });
+  }
+
   async function handleStep1Next(e) {
     e.preventDefault();
     if (saving) return;
@@ -155,13 +168,14 @@ export default function ProOnboardingPage() {
     setSaving(true);
     setError(null);
     try {
-      await updateEmployeeProfile({
+      const saved = await updateEmployeeProfile({
         profession,
         highestQualification,
         clinicalSpecialty,
         yearsExperience: Number(yearsExperience),
         professionalLicense,
       });
+      syncSavedProfile(saved);
       setStep(2);
     } catch (err) {
       setError(getErrorMessage(err) || "Could not save credentials.");
@@ -217,9 +231,7 @@ export default function ProOnboardingPage() {
         healthPriorities,
         isComplete: true,
       });
-      if (updated) {
-        useProfileStore.getState().setProfile(updated);
-      }
+      syncSavedProfile(updated);
       setStep(3);
     } catch (err) {
       setError(getErrorMessage(err) || "Could not save work preferences.");

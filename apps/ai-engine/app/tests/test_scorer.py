@@ -1,9 +1,12 @@
 import pytest
 from app.engine.scorer import (
+    ConfigValidationError,
+    DEFAULT_WEIGHTS,
     score_location, score_work_type, score_work_mode, score_salary, 
     score_institution_type, score_languages, 
     score_culture, score_health_priorities, 
-    score_free_text_bonus, score_match
+    score_free_text_bonus, score_match,
+    validate_scoring_config,
 )
 
 def test_perfect_match():
@@ -186,3 +189,185 @@ def test_location_prefers_city_with_location_fallback():
     assert b4["location"] == 25.0
     _, b5 = score_match({"city": "", "location": "Addis Ababa"}, {"location": "Addis Ababa"}, is_employee_matching=False)
     assert b5["location"] == 25.0
+
+
+def test_v1_config_regression_matches_baseline_path():
+    sample_pairs = [
+        (
+            {
+                "location": "Addis Ababa",
+                "work_type": "Full-time",
+                "work_mode": "On-site",
+                "salary_min": 20000,
+                "salary_max": 35000,
+                "institution_type": "Hospital",
+                "languages": ["Amharic", "English"],
+                "culture": "Collaborative",
+                "health_priorities": ["Primary Care", "Maternal Health"],
+                "free_text": "Experienced emergency nurse in Addis",
+            },
+            {
+                "city": "Addis Ababa",
+                "work_type": "Full-time",
+                "work_mode": "On-site",
+                "salary_min": 25000,
+                "salary_max": 30000,
+                "institution_type": "Hospital",
+                "languages": ["Amharic"],
+                "culture": "Collaborative",
+                "health_priorities": ["Primary Care"],
+                "description": "Emergency nurse needed in Addis",
+            },
+        ),
+        (
+            {"location": "Adama", "salary_min": 15000, "salary_max": 25000, "languages": ["Oromo"]},
+            {"city": "Dire Dawa", "salary_min": 18000, "salary_max": 28000, "languages": ["Oromo", "Amharic"]},
+        ),
+    ]
+
+    for pref, job in sample_pairs:
+        s_old, b_old = score_match(pref, job, is_employee_matching=True)
+        s_v1, b_v1 = score_match(
+            pref,
+            job,
+            is_employee_matching=True,
+            weights=DEFAULT_WEIGHTS,
+            model_key="weighted_rule_v1",
+        )
+        assert s_v1 == s_old
+        assert b_v1 == b_old
+
+
+def test_custom_weights_and_strict_location_mode():
+    pref = {
+        "location": "Hawassa",
+        "work_type": "Full-time",
+        "work_mode": "On-site",
+        "salary_min": 20000,
+        "salary_max": 40000,
+        "institution_type": "Clinic",
+        "languages": ["Amharic"],
+        "culture": "Mission-driven",
+        "health_priorities": ["Primary Care"],
+    }
+    job_different_city = {
+        "city": "Bahir Dar",
+        "work_type": "Full-time",
+        "work_mode": "On-site",
+        "salary_min": 22000,
+        "salary_max": 38000,
+        "institution_type": "Clinic",
+        "languages": ["Amharic"],
+        "culture": "Mission-driven",
+        "health_priorities": ["Primary Care"],
+    }
+    custom_weights = {
+        "location": 40,
+        "salary": 10,
+        "work_type": 10,
+        "work_mode": 10,
+        "institution_type": 5,
+        "languages": 10,
+        "health_priorities": 10,
+        "culture": 5,
+        "free_text_bonus": 0,
+    }
+    score_weighted, b_weighted = score_match(
+        pref, job_different_city, weights=custom_weights, model_key="weighted_rule_v1"
+    )
+    assert score_weighted == 55.0
+    assert b_weighted["salary"] == 10.0
+
+    # strict_location_v1 zeroes non-remote matches with 0 location overlap
+    score_strict, _ = score_match(
+        pref, job_different_city, weights=custom_weights, model_key="strict_location_v1"
+    )
+    assert score_strict == 0.0
+
+    # Remote roles are NOT zeroed out by strict_location_v1
+    job_remote = {**job_different_city, "work_mode": "Remote"}
+    score_strict_remote, _ = score_match(
+        pref, job_remote, weights=custom_weights, model_key="strict_location_v1"
+    )
+    assert score_strict_remote > 0.0
+
+
+def test_scorer_validation_rejects_bad_bounds_protected_and_non100_base():
+    # Base sum != 100
+    bad_sum = {**DEFAULT_WEIGHTS, "location": 30}
+    with pytest.raises(ConfigValidationError):
+        validate_scoring_config(bad_sum, "weighted_rule_v1")
+
+    # Out of bounds
+    bad_bounds = {**DEFAULT_WEIGHTS, "location": 46, "salary": 0, "culture": 4}
+    with pytest.raises(ConfigValidationError):
+        validate_scoring_config(bad_bounds, "weighted_rule_v1")
+
+    # Protected attribute or unknown key
+    with pytest.raises(ConfigValidationError):
+        validate_scoring_config({**DEFAULT_WEIGHTS, "gender": 5}, "weighted_rule_v1")
+    with pytest.raises(ConfigValidationError):
+        validate_scoring_config({**DEFAULT_WEIGHTS, "unknown_key": 5}, "weighted_rule_v1")
+
+    # FastAPI endpoint returns 422 on invalid payload
+    from fastapi import HTTPException
+    from app.main import match_employee
+    with pytest.raises(HTTPException) as exc_info:
+        match_employee({"preferences": {}, "jobs": [], "weights": bad_sum})
+    assert exc_info.value.status_code == 422
+
+
+def test_flask_match_employer_and_employee_honor_weights_and_return_422():
+    import os
+    import sys
+    ai_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+    if ai_root not in sys.path:
+        sys.path.insert(0, ai_root)
+
+    from main import create_app
+
+    client = create_app().test_client()
+    custom_weights = {
+        **DEFAULT_WEIGHTS,
+        "location": 40,
+        "salary": 5,
+    }
+
+    # Employer matching with custom weights (location boosted to 40)
+    res = client.post(
+        "/match/employer",
+        json={
+            "desired_profile": {"location": "Addis Ababa", "work_mode": "On-site"},
+            "candidates": [{"id": "c1", "name": "Abebe", "location": "Addis Ababa", "work_mode": "On-site"}],
+            "weights": custom_weights,
+            "model_key": "weighted_rule_v1",
+        },
+    )
+    assert res.status_code == 200
+    body = res.get_json()
+    assert body["matches"][0]["breakdown"]["location"] == 40.0
+    assert body["matches"][0]["score"] == 50.0
+
+    # strict_location_v1 zeroes non-remote mismatch
+    res_strict = client.post(
+        "/match/employer",
+        json={
+            "desired_profile": {"location": "Addis Ababa", "work_mode": "On-site", "work_type": "Full-time"},
+            "candidates": [{"id": "c2", "name": "Hanna", "location": "Hawassa", "work_mode": "On-site", "work_type": "Full-time"}],
+            "weights": custom_weights,
+            "model_key": "strict_location_v1",
+        },
+    )
+    assert res_strict.status_code == 200
+    assert res_strict.get_json()["matches"][0]["score"] == 0.0
+
+    # Invalid weights rejected with 422
+    bad_res = client.post(
+        "/match/employer",
+        json={
+            "desired_profile": {"location": "Addis Ababa"},
+            "candidates": [],
+            "weights": {**DEFAULT_WEIGHTS, "location": 30},
+        },
+    )
+    assert bad_res.status_code == 422

@@ -2,6 +2,7 @@ const EmployeeProfile = require("../repositories/employeeProfile.repository");
 const Job = require("../repositories/job.repository");
 const Application = require("../repositories/application.repository");
 const Match = require("../repositories/match.repository");
+const AiConfig = require("../repositories/aiConfig.repository");
 const aiClient = require("../services/aiClient");
 const {
   filterKnownHealthPriorities,
@@ -29,10 +30,12 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
 
   const formattedProfile = aiClient.formatPreferencesForAi(profile);
   const formattedJobs = jobs.map(aiClient.formatJobForAi);
+  const engineConfig = await AiConfig.getPublishedConfigWithFallback();
 
   const aiResponse = await aiClient.matchEmployee(
     formattedProfile,
     formattedJobs,
+    engineConfig,
   );
   const matches = Array.isArray(aiResponse?.matches)
     ? aiResponse.matches
@@ -50,6 +53,8 @@ const getEmployeeMatches = catchAsync(async (req, res) => {
     return {
       ...(fullJob || {}),
       ...match,
+      weights: engineConfig.weights,
+      model_key: engineConfig.model_key,
     };
   });
 
@@ -108,7 +113,7 @@ const sanitizeCandidateForAi = (candidate) => {
   };
 };
 
-const serializeMatchedCandidate = (candidate, match, hasApplied) => ({
+const serializeMatchedCandidate = (candidate, match, hasApplied, engineConfig = null) => ({
   candidate_id: candidate.user_id,
   user_id: candidate.user_id,
   name: candidate.full_name || "Healthcare Professional",
@@ -133,6 +138,8 @@ const serializeMatchedCandidate = (candidate, match, hasApplied) => ({
   verification_status: candidate.verification_status || "unverified",
   score: match.score,
   breakdown: match.breakdown,
+  weights: engineConfig?.weights || null,
+  model_key: engineConfig?.model_key || null,
 });
 
 const getEmployerMatches = catchAsync(async (req, res) => {
@@ -177,7 +184,12 @@ const getEmployerMatches = catchAsync(async (req, res) => {
   );
 
   const aiCandidates = candidates.map(sanitizeCandidateForAi);
-  const aiResponse = await aiClient.matchEmployer(desiredProfile, aiCandidates);
+  const engineConfig = await AiConfig.getPublishedConfigWithFallback();
+  const aiResponse = await aiClient.matchEmployer(
+    desiredProfile,
+    aiCandidates,
+    engineConfig,
+  );
   const matches = aiResponse.matches || [];
 
   const topMatches = matches
@@ -196,7 +208,7 @@ const getEmployerMatches = catchAsync(async (req, res) => {
 
       if (!fullCandidate) return null;
       const hasApplied = appliedIds.has(String(fullCandidate.user_id));
-      return serializeMatchedCandidate(fullCandidate, match, hasApplied);
+      return serializeMatchedCandidate(fullCandidate, match, hasApplied, engineConfig);
     })
     .filter(Boolean);
 

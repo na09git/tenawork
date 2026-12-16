@@ -15,18 +15,24 @@ function formatPoints(value) {
   return Number.isInteger(num) ? num : Number(num.toFixed(1));
 }
 
-export function buildMatchReasons(breakdown) {
+export function buildMatchReasons(breakdown, weights = null) {
   if (!breakdown || typeof breakdown !== "object") {
     return [];
   }
 
   return BREAKDOWN_META.filter(({ key }) => Number(breakdown[key]) > 0).map(
-    ({ key, label, max }) => `${label} ${formatPoints(breakdown[key])}/${max}`,
+    ({ key, label, max }) => {
+      const configuredMax =
+        weights && weights[key] !== undefined && weights[key] !== null
+          ? Number(weights[key])
+          : max;
+      return `${label} ${formatPoints(breakdown[key])}/${formatPoints(configuredMax)}`;
+    },
   );
 }
 
-export default function MatchRationaleBox({ breakdown, children }) {
-  const reasons = buildMatchReasons(breakdown);
+export default function MatchRationaleBox({ breakdown, weights = null, children }) {
+  const reasons = buildMatchReasons(breakdown, weights);
 
   return (
     <div className="mt-4 rounded-lg bg-[#F5F8FC] p-3">

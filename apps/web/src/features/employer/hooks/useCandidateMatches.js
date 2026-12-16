@@ -41,7 +41,7 @@ export function extractCandidateMatchReasons(candidate) {
   }
 
   // Fallback/supplement from real backend score breakdown without inventing scores
-  const breakdownReasons = buildMatchReasons(candidate.breakdown);
+  const breakdownReasons = buildMatchReasons(candidate.breakdown, candidate.weights);
   for (const reason of breakdownReasons) {
     if (!reasons.includes(reason)) {
       reasons.push(reason);
