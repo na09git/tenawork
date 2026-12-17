@@ -1,40 +1,41 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  Briefcase,
   Building2,
   Check,
+  CheckCircle2,
   ChevronDown,
   MapPin,
   Stethoscope,
-  Target,
   Users,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { DEFAULT_CITY_OPTIONS } from "@/features/professional/constants/preferenceOptions";
 import { getAvailableCities } from "@/services/jobService";
+import { getPublicStats } from "@/services/statService";
 import MetricsMarquee from "./MetricsMarque";
 
-const METRICS = [
+const FALLBACK_METRICS = [
   {
+    key: "hospitals",
     icon: Building2,
     value: "315+",
     label: "Verified Hospitals",
   },
   {
+    key: "professionals",
     icon: Users,
     value: "4,820+",
     label: "Healthcare Professionals",
   },
   {
-    icon: Users,
+    key: "placements",
+    icon: CheckCircle2,
     value: "1,200+",
     label: "Clinical Placements",
   },
-  {
-    icon: Target,
-    value: "98.4%",
-    label: "Match Accuracy",
-  },
+  { key: "jobs", icon: Briefcase, value: "98.4%", label: "Match Accuracy" },
 ];
 
 export default function HeroSection() {
@@ -42,18 +43,53 @@ export default function HeroSection() {
   const [keyword, setKeyword] = useState("");
   const [city, setCity] = useState("");
   const [cities, setCities] = useState(DEFAULT_CITY_OPTIONS);
+  const [metrics, setMetrics] = useState(FALLBACK_METRICS);
 
   useEffect(() => {
     let active = true;
+
     getAvailableCities()
       .then((list) => {
         if (active && Array.isArray(list) && list.length > 0) {
           setCities(list);
         }
       })
+      .catch(() => {});
+
+    getPublicStats()
+      .then((stats) => {
+        if (!active || !stats) return;
+        setMetrics([
+          {
+            key: "hospitals",
+            icon: Building2,
+            value: Number(stats.verifiedHospitals ?? 0).toLocaleString(),
+            label: "Verified Hospitals",
+          },
+          {
+            key: "professionals",
+            icon: Users,
+            value: Number(stats.healthcareProfessionals ?? 0).toLocaleString(),
+            label: "Healthcare Professionals",
+          },
+          {
+            key: "placements",
+            icon: CheckCircle2,
+            value: Number(stats.clinicalPlacements ?? 0).toLocaleString(),
+            label: "Clinical Placements",
+          },
+          {
+            key: "jobs",
+            icon: Briefcase,
+            value: Number(stats.activeJobs ?? 0).toLocaleString(),
+            label: "Active Clinical Roles",
+          },
+        ]);
+      })
       .catch(() => {
-        // Fallback to DEFAULT_CITY_OPTIONS
+        // Keep FALLBACK_METRICS if request fails
       });
+
     return () => {
       active = false;
     };
@@ -305,7 +341,7 @@ export default function HeroSection() {
         </div>
       </section>
 
-      <MetricsMarquee />
+      <MetricsMarquee items={metrics} />
     </div>
   );
 }

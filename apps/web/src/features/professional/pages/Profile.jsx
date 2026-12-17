@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getEmployeeProfile } from "@/services/employeeService";
-import api, { getErrorMessage, responseData } from "@/services/apiClient";
+import api, { getErrorMessage } from "@/services/apiClient";
+import { updateCurrentUser } from "@/services/authService";
 import { useAuthStore } from "@/store/useAuthStore";
+import { resolveProfilePhotoUrl } from "@/utils/profilePhoto.js";
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2MB
 
@@ -60,7 +62,9 @@ export default function ProProfile({ preferencesEditPath = "/pro/preferences" })
         full_name: user?.full_name || "",
         email: user?.email || "",
     });
-    const [avatarPreview, setAvatarPreview] = useState(user?.avatar_url || null);
+    const [avatarPreview, setAvatarPreview] = useState(
+        resolveProfilePhotoUrl(user?.photo, user?.updated_at),
+    );
     const [avatarFile, setAvatarFile] = useState(null);
     const [savingAccount, setSavingAccount] = useState(false);
     const [accountStatus, setAccountStatus] = useState({ type: "", message: "" });
@@ -126,24 +130,31 @@ export default function ProProfile({ preferencesEditPath = "/pro/preferences" })
                 const formData = new FormData();
                 formData.append("full_name", accountForm.full_name);
                 formData.append("email", accountForm.email);
-                formData.append("avatar", avatarFile);
-
-                const res = await api.put("/users/me", formData, {
-                    headers: { "Content-Type": "multipart/form-data" },
-                });
-                updatedUser = responseData(res);
+                formData.append("photo", avatarFile);
+                updatedUser = await updateCurrentUser(formData);
             } else {
-                const res = await api.put("/users/me", {
+                updatedUser = await updateCurrentUser({
                     full_name: accountForm.full_name,
                     email: accountForm.email,
                 });
-                updatedUser = responseData(res);
             }
+
+            const savedPhoto = updatedUser?.photo;
+            if (avatarFile && !savedPhoto) {
+                throw new Error("The server did not return the saved profile photo.");
+            }
+            const nextPhoto =
+                avatarFile && savedPhoto
+                    ? resolveProfilePhotoUrl(savedPhoto, Date.now())
+                    : resolveProfilePhotoUrl(savedPhoto, updatedUser?.updated_at) ??
+                      avatarPreview;
+
+            setAvatarPreview(nextPhoto);
 
             updateUser({
                 full_name: updatedUser?.full_name ?? accountForm.full_name,
                 email: updatedUser?.email ?? accountForm.email,
-                avatar_url: updatedUser?.avatar_url ?? avatarPreview,
+                photo: nextPhoto,
             });
 
             setAvatarFile(null);

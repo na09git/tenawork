@@ -27,6 +27,7 @@ import { getErrorMessage } from "@/services/apiClient.js";
 import { signOut } from "@/services/authService";
 import { globalSearch } from "@/services/searchService.js";
 import { useAuthStore } from "@/store/useAuthStore";
+import { resolveProfilePhotoUrl } from "@/utils/profilePhoto.js";
 
 export function computeEmployerProfileCompletion(profile, notFound = false) {
   if (!profile) {
@@ -88,11 +89,13 @@ export default function Topbar({
     groups: [],
   });
   const [accountOpen, setAccountOpen] = useState(false);
+  const [profilePhotoFailed, setProfilePhotoFailed] = useState(false);
 
   const inputRef = useRef(null);
   const searchRef = useRef(null);
   const accountRef = useRef(null);
   const searchReqRef = useRef(0);
+  const profilePhotoUrl = resolveProfilePhotoUrl(user?.photo, user?.updated_at);
 
   function searchJobsPage(keyword) {
     if (!isEmployee) return;
@@ -184,6 +187,10 @@ export default function Topbar({
     setAccountOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    setProfilePhotoFailed(false);
+  }, [profilePhotoUrl]);
+
   const displayName = isEmployer
     ? employerProfile?.company_name?.trim() ||
       user?.company_name?.trim() ||
@@ -191,6 +198,7 @@ export default function Topbar({
       user?.email ||
       "Employer"
     : user?.full_name || user?.email || "Guest";
+  const accountName = user?.full_name?.trim() || user?.email || displayName;
 
   const subtitle = isEmployer
     ? "Employer account"
@@ -201,7 +209,7 @@ export default function Topbar({
         user?.specialty ||
         "Healthcare Professional";
 
-  const initials = getInitials(displayName);
+  const initials = getInitials(accountName);
   const employerStrength = isEmployer
     ? computeEmployerProfileCompletion(employerProfile, employerNotFound)
     : null;
@@ -429,14 +437,21 @@ export default function Topbar({
             aria-label="Account menu"
             className="flex items-center gap-2 rounded-full p-0.5 sm:rounded-lg sm:px-1.5 sm:py-1 sm:hover:bg-[#F5F8FC]"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#142D4E] text-xs font-bold text-white">
-              {initials}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#142D4E] text-xs font-bold text-white">
+              {profilePhotoUrl && !profilePhotoFailed ? (
+                <img
+                  src={profilePhotoUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  onError={() => setProfilePhotoFailed(true)}
+                />
+              ) : (
+                initials
+              )}
             </span>
-            {isEmployer && (
-              <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[#142D4E] xl:block">
-                {displayName}
-              </span>
-            )}
+            <span className="hidden max-w-[140px] truncate text-xs font-semibold text-[#142D4E] xl:block">
+              {accountName}
+            </span>
             <ChevronDown className="hidden h-4 w-4 text-slate-500 sm:block" aria-hidden="true" />
           </button>
 
@@ -444,7 +459,7 @@ export default function Topbar({
             <div className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-[#E7EFF7] bg-white p-2 shadow-lg">
               <div className="border-b border-[#E7EFF7] px-3 pb-3 pt-2">
                 <p className="truncate text-sm font-bold text-[#142D4E]">
-                  {displayName}
+                  {accountName}
                 </p>
                 <p className="truncate text-xs text-slate-500">{subtitle}</p>
               </div>

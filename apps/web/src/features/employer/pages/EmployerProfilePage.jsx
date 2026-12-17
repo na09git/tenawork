@@ -24,7 +24,7 @@ import {
 } from "@/features/professional/constants/preferenceOptions.js";
 import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
 import { getErrorMessage } from "@/services/apiClient.js";
-import { updateEmployerProfile } from "@/services/employerService.js";
+import { updateProfile } from "@/services/profileService.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
 import useEmployerProfile from "../hooks/useEmployerProfile.js";
 
@@ -117,7 +117,7 @@ export default function EmployerProfilePage() {
     setSaveSuccess("");
 
     try {
-      const updated = await updateEmployerProfile({
+      const updated = await updateProfile("EMPLOYER", {
         company_name: form.company_name.trim(),
         location: form.location.trim(),
         institution_type: form.institution_type.trim(),

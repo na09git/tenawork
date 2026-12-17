@@ -11,6 +11,7 @@ const {
   uploadUserPhoto,
   sendVerificationOtp,
   verifyEmail,
+  resizeUserPhoto,
 } = require("../controllers/authController");
 const {
   registerValidation,
@@ -53,8 +54,27 @@ router.post(
 
 // Protected user routes
 router.get("/me", requireAuth, getMe);
-router.patch("/updateMe", requireAuth, authLimiter, uploadUserPhoto, updateMeValidation, updateMe);
-router.post("/send-verification-otp", requireAuth, authLimiter, sendVerificationOtp);
-router.post("/verify-email", requireAuth, authLimiter, verifyEmailValidation, verifyEmail);
+router.patch(
+  "/updateMe",
+  requireAuth,
+  authLimiter,
+  uploadUserPhoto,
+  resizeUserPhoto,
+  updateMeValidation,
+  updateMe,
+);
+router.post(
+  "/send-verification-otp",
+  requireAuth,
+  authLimiter,
+  sendVerificationOtp,
+);
+router.post(
+  "/verify-email",
+  requireAuth,
+  authLimiter,
+  verifyEmailValidation,
+  verifyEmail,
+);
 
 module.exports = router;

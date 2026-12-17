@@ -24,12 +24,15 @@ const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
 const { generalLimiter } = require("./middleware/rateLimit.middleware");
 const { getAllowedOrigins, normalizeOrigin } = require("./utils/corsConfig");
+const statRoute = require("./routes/statRoutes");
 
 const app = express();
 
 if (
   ["1", "true", "yes"].includes(
-    String(process.env.TRUST_PROXY || "").trim().toLowerCase(),
+    String(process.env.TRUST_PROXY || "")
+      .trim()
+      .toLowerCase(),
   )
 ) {
   app.set("trust proxy", 1);
@@ -54,7 +57,9 @@ app.use(
       if (normalized && allowedOrigins.includes(normalized)) {
         return callback(null, true);
       }
-      return callback(new ApiError("Forbidden: Origin not allowed by CORS", 403));
+      return callback(
+        new ApiError("Forbidden: Origin not allowed by CORS", 403),
+      );
     },
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -130,6 +135,7 @@ app.use(`/api/${version}/verifications`, verificationRoutes);
 app.use(`/api/${version}/admin`, adminRoutes);
 app.use(`/api/${version}/taxonomy`, taxonomyRoutes);
 app.use(`/api/${version}/search`, searchRoutes);
+app.use(`/api/${version}/stats`, statRoute);
 
 // 8. 404 Catch-All (Works in both Express 4 & Express 5 without wildcard syntax errors)
 app.use((req, res, next) => {

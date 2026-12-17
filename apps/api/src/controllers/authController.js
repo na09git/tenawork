@@ -1,11 +1,16 @@
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
-const multer = require("multer");
-const fs = require("fs");
 const User = require("../repositories/user.repository");
 const RefreshToken = require("../repositories/refreshToken.repository");
 const ApiError = require("../utils/apiError");
 const catchAsync = require("../utils/catchAsync");
+const {
+  uploadUserPhoto,
+  resizeUserPhoto,
+  saveUserPhoto,
+} = require("../utils/photoUpload");
+const sanitizeUser = require("../utils/sanitizeUser");
+const issueSessionForUser = require("../utils/issueSessionForUser");
 const {
   REFRESH_COOKIE_NAME,
   REFRESH_MAX_AGE_MS,
@@ -19,68 +24,14 @@ const {
 const { sendPasswordResetEmail } = require("../utils/sendPasswordResetEmail");
 const { sendVerificationEmail } = require("../utils/sendVerificationEmail");
 
-const UPLOAD_DIR = "public/uploads/";
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-
-const ALLOWED_TYPES = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
-
-const multerStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, UPLOAD_DIR);
-  },
-  filename: (req, file, cb) => {
-    const ext = ALLOWED_TYPES[file.mimetype]; // use `file`, not `req.file`
-    cb(null, `user-${req.user.id}-${Date.now()}.${ext}`);
-  },
-});
-
-const fileFilter = (req, file, cb) => {
-  if (ALLOWED_TYPES[file.mimetype]) {
-    cb(null, true);
-  } else {
-    cb(new ApiError("Only JPEG, PNG or WebP images are allowed", 400), false);
-  }
-};
-
-const upload = multer({
-  storage: multerStorage,
-  fileFilter,
-  limits: { fileSize: 2 * 1024 * 1024 }, // 2 MB
-});
-
-const uploadUserPhoto = upload.single("photo");
-
-const issueSessionForUser = async (user, res) => {
-  // Opportunistically purge expired or old revoked rows
-  await RefreshToken.purgeExpiredOrStale().catch(() => {});
-
-  const familyId = crypto.randomUUID();
-  const jti = crypto.randomUUID();
-  const tokenUser = { id: user.id, email: user.email, role: user.role };
-  const accessToken = generateAccessToken(tokenUser);
-  const refreshToken = generateRefreshToken(tokenUser, { jti, familyId });
-  const expiresAt = new Date(Date.now() + REFRESH_MAX_AGE_MS);
-
-  await RefreshToken.createToken({
-    id: jti,
-    userId: user.id,
-    familyId,
-    rawToken: refreshToken,
-    expiresAt,
-  });
-
-  setRefreshCookie(res, refreshToken);
-  return { accessToken };
-};
+/* ---------- Auth ---------- */
 
 const register = catchAsync(async (req, res, next) => {
-  const { full_name, email, password, role } = req.body;
+  const { full_name, email, password, role } = req.body || {};
 
-  if (!full_name || !email || !password) {
+  if (
+    [full_name, email, password].some((v) => typeof v !== "string" || !v.trim())
+  ) {
     return next(
       new ApiError("Full name, email, and password are required", 400),
     );
@@ -110,19 +61,18 @@ const register = catchAsync(async (req, res, next) => {
     role,
   });
 
-  delete user.password;
   const { accessToken } = await issueSessionForUser(user, res);
 
   res.status(201).json({
     success: true,
-    data: { accessToken, user },
+    data: { accessToken, user: sanitizeUser(user) },
   });
 });
 
 const login = catchAsync(async (req, res, next) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string") {
     return next(new ApiError("Email and password are required", 400));
   }
 
@@ -141,12 +91,11 @@ const login = catchAsync(async (req, res, next) => {
     );
   }
 
-  delete user.password;
   const { accessToken } = await issueSessionForUser(user, res);
 
   res.json({
     success: true,
-    data: { accessToken, user },
+    data: { accessToken, user: sanitizeUser(user) },
   });
 });
 
@@ -177,7 +126,6 @@ const refresh = catchAsync(async (req, res, next) => {
       ),
     );
   }
-  delete user.password;
 
   const tokenUser = { id: user.id, email: user.email, role: user.role };
   const rotation = await RefreshToken.consumeOrRotate({
@@ -216,7 +164,7 @@ const refresh = catchAsync(async (req, res, next) => {
 
   res.json({
     success: true,
-    data: { accessToken, user },
+    data: { accessToken, user: sanitizeUser(user) },
   });
 });
 
@@ -235,20 +183,20 @@ const logout = catchAsync(async (req, res) => {
   res.json({ success: true, message: "Logged out successfully" });
 });
 
+/* ---------- Profile ---------- */
+
 const getMe = catchAsync(async (req, res, next) => {
   const user = await User.findById(req.user.id);
   if (!user) {
     return next(new ApiError("User not found", 404));
   }
 
-  delete user.password;
-
-  res.json({ success: true, data: user });
+  res.json({ success: true, data: sanitizeUser(user) });
 });
 
 const updateMe = catchAsync(async (req, res, next) => {
   const id = req.user.id;
-  const { full_name, email } = req.body;
+  const { full_name, email } = req.body || {};
 
   const existingUser = await User.findById(id);
   if (!existingUser) {
@@ -257,48 +205,49 @@ const updateMe = catchAsync(async (req, res, next) => {
 
   const updates = {};
 
-  if (full_name) updates.full_name = full_name.trim();
+  if (typeof full_name === "string" && full_name.trim()) {
+    updates.full_name = full_name.trim();
+  }
 
-  if (email) {
+  if (typeof email === "string" && email.trim()) {
     const normalizedEmail = email.trim().toLowerCase();
     if (normalizedEmail !== existingUser.email) {
       const emailTaken = await User.findByEmail(normalizedEmail);
       if (emailTaken) {
-        if (req.file) fs.unlink(req.file.path, () => { }); // don't keep the upload
         return next(new ApiError("Email is already in use", 409));
       }
+      updates.email = normalizedEmail;
+      // A new address has to be verified again
+      updates.is_email_verified = false;
     }
-    updates.email = normalizedEmail;
   }
 
-  if (req.file) updates.photo = req.file.filename;
-
-  if (Object.keys(updates).length === 0) {
+  if (!req.file && Object.keys(updates).length === 0) {
     return next(new ApiError("Nothing to update", 400));
+  }
+
+  // Upload only after validation, so a rejected request keeps the old photo
+  if (req.file) {
+    updates.photo = await saveUserPhoto(req.file.buffer, id);
   }
 
   const updatedUser = await User.updateById(id, updates);
 
-  // Remove the old photo after the new one is saved
-  if (req.file && existingUser.photo) {
-    fs.unlink(`${UPLOAD_DIR}${existingUser.photo}`, () => { });
-  }
-
-  res.json({ success: true, data: updatedUser });
+  res.json({ success: true, data: sanitizeUser(updatedUser) });
 });
 
-const MIN_FORGOT_PASSWORD_MS = Number(
-  process.env.FORGOT_PASSWORD_MIN_MS || 80,
-);
+/* ---------- Password reset ---------- */
+
+const MIN_FORGOT_PASSWORD_MS = Number(process.env.FORGOT_PASSWORD_MIN_MS || 80);
 
 const hashResetToken = (rawToken) =>
   crypto.createHash("sha256").update(String(rawToken)).digest("hex");
 
 const forgotPassword = catchAsync(async (req, res, next) => {
   const startedAt = Date.now();
-  const { email } = req.body;
+  const { email } = req.body || {};
 
-  if (!email) {
+  if (typeof email !== "string" || !email.trim()) {
     return next(new ApiError("Email is required", 400));
   }
 
@@ -314,7 +263,10 @@ const forgotPassword = catchAsync(async (req, res, next) => {
       new Date(Date.now() + 15 * 60 * 1000),
     );
 
-    await sendPasswordResetEmail(user.email, rawToken);
+    // Not awaited, so response time and errors don't reveal if the account exists
+    Promise.resolve(sendPasswordResetEmail(user.email, rawToken)).catch((err) =>
+      console.error("Password reset email failed:", err),
+    );
   }
 
   const elapsed = Date.now() - startedAt;
@@ -333,9 +285,9 @@ const forgotPassword = catchAsync(async (req, res, next) => {
 
 const resetPassword = catchAsync(async (req, res, next) => {
   const { token } = req.params;
-  const { password, passwordConfirm } = req.body;
+  const { password, passwordConfirm } = req.body || {};
 
-  if (!password) {
+  if (typeof password !== "string" || !password) {
     return next(new ApiError("Password is required", 400));
   }
 
@@ -375,6 +327,8 @@ const resetPassword = catchAsync(async (req, res, next) => {
     message: "Password reset successful. You can now sign in.",
   });
 });
+
+/* ---------- Email verification ---------- */
 
 const OTP_TTL_MS = 15 * 60 * 1000;
 
@@ -416,13 +370,15 @@ const verifyEmail = catchAsync(async (req, res, next) => {
     return res.json({
       success: true,
       message: "Email is already verified",
-      data: { user, is_email_verified: true },
+      data: { user: sanitizeUser(user), is_email_verified: true },
     });
   }
 
   const cleanCode = String(req.body?.code || "").trim();
   if (!/^\d{6}$/.test(cleanCode)) {
-    return next(new ApiError("A valid 6-digit verification code is required", 400));
+    return next(
+      new ApiError("A valid 6-digit verification code is required", 400),
+    );
   }
 
   const verifiedUser = await User.verifyEmailWithOtp(user.id, cleanCode);
@@ -434,7 +390,7 @@ const verifyEmail = catchAsync(async (req, res, next) => {
     success: true,
     message: "Email verified successfully",
     data: {
-      user: verifiedUser,
+      user: sanitizeUser(verifiedUser),
       is_email_verified: true,
     },
   });
@@ -452,4 +408,5 @@ module.exports = {
   uploadUserPhoto,
   sendVerificationOtp,
   verifyEmail,
+  resizeUserPhoto,
 };

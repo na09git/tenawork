@@ -33,6 +33,17 @@ export async function registerUser(userData) {
   return saveSession(responseData(res));
 }
 
+export async function updateCurrentUser(values) {
+  const isMultipart =
+    typeof FormData !== "undefined" && values instanceof FormData;
+  const res = await api.patch("/auth/updateMe", values, {
+    ...(isMultipart && {
+      headers: { "Content-Type": "multipart/form-data" },
+    }),
+  });
+  return responseData(res);
+}
+
 export async function requestPasswordReset(email) {
   const res = await api.post("/auth/forgot-password", { email });
   return responseData(res);
