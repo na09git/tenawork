@@ -1,20 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  Briefcase,
+  ArrowRight,
   Building2,
+  Camera,
   CheckCircle2,
-  ChevronDown,
-  Eye,
-  Landmark,
   Loader2,
   MapPin,
-  RotateCcw,
+  ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import ErrorBanner from "@/components/shared/ErrorBanner.jsx";
 import LoadingSkeleton from "@/components/shared/LoadingSkeleton.jsx";
@@ -23,13 +17,18 @@ import {
   INSTITUTION_TYPE_OPTIONS,
 } from "@/features/professional/constants/preferenceOptions.js";
 import VerifiedBadge from "@/features/verification/components/VerifiedBadge.jsx";
+import PasswordChangeForm from "@/features/auth/components/PasswordChangeForm.jsx";
 import { getErrorMessage } from "@/services/apiClient.js";
+import { uploadCurrentUserPhoto } from "@/services/authService.js";
 import { updateProfile } from "@/services/profileService.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
+import { resolveProfilePhotoUrl } from "@/utils/profilePhoto.js";
 import useEmployerProfile from "../hooks/useEmployerProfile.js";
 
 const INPUT_CLASS =
-  "h-11 w-full rounded-xl border border-slate-200/90 bg-[#F8FAFC] pl-10 pr-3.5 text-sm font-medium text-[#142D4E] transition-all placeholder:text-slate-400 hover:border-slate-300 focus:border-[#18A999] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#18A999]/15 disabled:opacity-60";
+  "h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition focus:border-[#0F766E] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#0F766E]/10 disabled:cursor-not-allowed disabled:opacity-60";
+const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
+const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function normalizeEmployerForm(profile) {
   return {
@@ -43,557 +42,457 @@ export function normalizeEmployerForm(profile) {
 
 export function hasEmployerProfileChanges(form, savedProfile) {
   const baseline = normalizeEmployerForm(savedProfile);
-  return (
-    form.company_name.trim() !== baseline.company_name.trim() ||
-    form.location.trim() !== baseline.location.trim() ||
-    form.institution_type.trim() !== baseline.institution_type.trim()
+  return Object.keys(baseline).some(
+    (key) => form[key].trim() !== baseline[key].trim(),
   );
 }
 
+function validate({ company_name, location, institution_type }) {
+  if (!company_name.trim()) return "Enter your institution name.";
+  if (company_name.trim().length > 255) {
+    return "Institution name must be 255 characters or fewer.";
+  }
+  if (!location.trim()) return "Enter your primary location.";
+  if (location.trim().length > 255) {
+    return "Location must be 255 characters or fewer.";
+  }
+  if (!institution_type.trim()) return "Select an institution type.";
+  return "";
+}
+
 export default function EmployerProfilePage() {
+  const user = useAuthStore((s) => s.user);
   const updateUser = useAuthStore((s) => s.updateUser);
+  const photoInputRef = useRef(null);
   const { profile, loading, notFound, error, refresh, setProfile } =
     useEmployerProfile();
 
   const [form, setForm] = useState(() => normalizeEmployerForm(profile));
   const [saving, setSaving] = useState(false);
-  const [validationError, setValidationError] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [saveSuccess, setSaveSuccess] = useState("");
+  const [photoPreview, setPhotoPreview] = useState(() =>
+    resolveProfilePhotoUrl(user?.photo, user?.updated_at),
+  );
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [photoMessage, setPhotoMessage] = useState({ type: "", text: "" });
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
 
   useEffect(() => {
     setForm(normalizeEmployerForm(profile));
   }, [profile]);
 
-  const isDirty = hasEmployerProfileChanges(form, profile);
-  const isVerified =
-    profile?.verification_status === "approved" ||
-    profile?.verification_status === "verified";
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview(resolveProfilePhotoUrl(user?.photo, user?.updated_at));
+    }
+    setPhotoFailed(false);
+  }, [photoFile, user?.photo, user?.updated_at]);
 
-  function handleFieldChange(field, value) {
-    setValidationError("");
-    setSaveError("");
-    setSaveSuccess("");
-    setForm((prev) => ({ ...prev, [field]: value }));
+  const isDirty = hasEmployerProfileChanges(form, profile);
+  const hasPendingChanges = isDirty || Boolean(photoFile);
+  const isVerified = ["approved", "verified"].includes(
+    profile?.verification_status,
+  );
+
+  function clearMessages() {
+    setFormError("");
+    setSuccess("");
+  }
+
+  function setField(field) {
+    return (e) => {
+      clearMessages();
+      setForm((prev) => ({ ...prev, [field]: e.target.value }));
+    };
   }
 
   function handleReset() {
-    setValidationError("");
-    setSaveError("");
-    setSaveSuccess("");
+    clearMessages();
     setForm(normalizeEmployerForm(profile));
+    if (photoPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+    setPhotoFile(null);
+    setPhotoPreview(resolveProfilePhotoUrl(user?.photo, user?.updated_at));
+    setPhotoMessage({ type: "", text: "" });
   }
 
-  function validate() {
-    const companyName = form.company_name.trim();
-    const location = form.location.trim();
-    const institutionType = form.institution_type.trim();
+  function handlePhotoSelect(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
 
-    if (!companyName) return "Institution name is required.";
-    if (companyName.length > 255) {
-      return "Institution name must be 255 characters or fewer.";
+    if (!PROFILE_PHOTO_TYPES.includes(file.type)) {
+      setPhotoMessage({
+        type: "error",
+        text: "Choose a JPEG, PNG, or WebP image.",
+      });
+      return;
     }
-    if (!location) return "Primary location is required.";
-    if (location.length > 255) {
-      return "Location must be 255 characters or fewer.";
+    if (file.size > MAX_PROFILE_PHOTO_BYTES) {
+      setPhotoMessage({
+        type: "error",
+        text: "Photo must be 2 MB or smaller.",
+      });
+      return;
     }
-    if (!institutionType) return "Please select an institution type.";
-    return "";
+
+    if (photoPreview?.startsWith("blob:")) {
+      URL.revokeObjectURL(photoPreview);
+    }
+    const localPreview = URL.createObjectURL(file);
+    setPhotoPreview(localPreview);
+    setPhotoFile(file);
+    setPhotoFailed(false);
+    setPhotoMessage({
+      type: "success",
+      text: "New photo ready — click Save changes below.",
+    });
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (saving || !isDirty) return;
+    if (saving || !hasPendingChanges) return;
 
-    const issue = validate();
+    const issue = isDirty ? validate(form) : "";
     if (issue) {
-      setValidationError(issue);
+      setFormError(issue);
       return;
     }
 
     setSaving(true);
-    setValidationError("");
-    setSaveError("");
-    setSaveSuccess("");
-
+    clearMessages();
     try {
-      const updated = await updateProfile("EMPLOYER", {
-        company_name: form.company_name.trim(),
-        location: form.location.trim(),
-        institution_type: form.institution_type.trim(),
-      });
-      setProfile(updated);
-      if (updated?.company_name) {
-        updateUser({ company_name: updated.company_name });
+      if (isDirty) {
+        const updated = await updateProfile("EMPLOYER", {
+          company_name: form.company_name.trim(),
+          location: form.location.trim(),
+          institution_type: form.institution_type.trim(),
+        });
+        setProfile(updated);
+        if (updated?.company_name) {
+          updateUser({ company_name: updated.company_name });
+        }
+        setForm(normalizeEmployerForm(updated));
       }
-      setForm(normalizeEmployerForm(updated));
-      setSaveSuccess(
-        "Institution profile saved. Your changes are now live across jobs and your workspace.",
-      );
+
+      if (photoFile) {
+        const pendingPreview = photoPreview;
+        const updatedUser = await uploadCurrentUserPhoto(photoFile, {
+          full_name: user?.full_name,
+          email: user?.email,
+        });
+        setPhotoPreview(
+          resolveProfilePhotoUrl(
+            updatedUser.photo,
+            updatedUser.updated_at || Date.now(),
+          ),
+        );
+        setPhotoFile(null);
+        setPhotoMessage({ type: "success", text: "Profile photo updated." });
+        if (pendingPreview?.startsWith("blob:")) {
+          URL.revokeObjectURL(pendingPreview);
+        }
+      }
+      setSuccess("Changes saved.");
     } catch (err) {
-      setSaveError(
-        getErrorMessage(err) || "Could not save your institution profile.",
+      setFormError(
+        getErrorMessage(err) || "Could not save your profile. Try again.",
       );
     } finally {
       setSaving(false);
     }
   }
 
-  // Derived values for live candidate preview card
-  const previewName = form.company_name.trim() || "Your Healthcare Facility";
-  const previewLocation = form.location.trim() || "Addis Ababa, Ethiopia";
-  const previewType = form.institution_type.trim() || "Healthcare Institution";
-  const previewInitials = previewName
+  const name = form.company_name.trim() || "Institution name";
+  const initials = name
     .split(/\s+/)
     .slice(0, 2)
-    .map((word) => word[0]?.toUpperCase() || "")
+    .map((word) => word[0].toUpperCase())
     .join("");
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="mx-auto w-full max-w-7xl space-y-6 pb-12">
-        {/* Executive Hero Header */}
-        <motion.header
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="relative overflow-hidden rounded-2xl border border-[#142D4E]/10 bg-gradient-to-br from-[#142D4E] via-[#193860] to-[#112642] p-6 text-white shadow-[0_20px_45px_-20px_rgba(20,45,78,0.45)] sm:p-7"
-        >
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      {/* Centered Identity Section (No Banner) */}
+      <header className="flex flex-col items-center text-center">
+        <div className="relative">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-[#18A999]/20 blur-3xl"
+            className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#142D4E] to-[#0F766E] text-3xl font-bold tracking-tight text-white shadow-lg ring-4 ring-white sm:h-32 sm:w-32 sm:text-4xl"
+          >
+            {photoPreview && !photoFailed ? (
+              <img
+                src={photoPreview}
+                alt=""
+                className="h-full w-full object-cover"
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              initials
+            )}
+          </div>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handlePhotoSelect}
+            disabled={saving}
+            className="hidden"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-[#18A999]/10 blur-2xl"
-          />
+          <button
+            type="button"
+            onClick={() => photoInputRef.current?.click()}
+            disabled={saving}
+            title="Change profile photo"
+            aria-label="Change profile photo"
+            className="absolute bottom-1 right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#0F766E] text-white shadow transition hover:bg-[#0B5F59] disabled:cursor-wait disabled:opacity-70"
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
 
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#3BE8D3] ring-1 ring-inset ring-white/15 backdrop-blur-md">
-                <Building2 className="h-6 w-6" aria-hidden="true" />
+        {photoMessage.text && (
+          <p
+            role={photoMessage.type === "error" ? "alert" : "status"}
+            className={`mt-2 text-xs font-medium ${
+              photoMessage.type === "error" ? "text-red-600" : "text-[#0F766E]"
+            }`}
+          >
+            {photoMessage.text}
+          </p>
+        )}
+
+        <p className="mt-2 text-xs text-slate-400">
+          Click the camera icon to upload JPG, PNG, or WebP (max 2MB).
+        </p>
+
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+          <h1 className="max-w-full break-words text-2xl font-bold tracking-tight text-[#142D4E] sm:text-3xl">
+            {name}
+          </h1>
+          <VerifiedBadge
+            status={profile?.verification_status}
+            variant="employer"
+            size="md"
+          />
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-sm text-slate-500">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+            <Building2
+              className="h-3.5 w-3.5 text-[#0F766E]"
+              aria-hidden="true"
+            />
+            {form.institution_type || "Type not set"}
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+            <MapPin className="h-3.5 w-3.5 text-[#0F766E]" aria-hidden="true" />
+            {form.location.trim() || "Location not set"}
+          </span>
+        </div>
+      </header>
+
+      {loading && !profile && !notFound ? (
+        <div className="mt-10">
+          <LoadingSkeleton count={3} />
+        </div>
+      ) : error ? (
+        <div className="mt-10">
+          <ErrorBanner message={error} onRetry={refresh} />
+        </div>
+      ) : (
+        <div className="mt-10 space-y-6">
+          {/* Full-Width Horizontal Form Card */}
+          <form
+            onSubmit={handleSubmit}
+            noValidate
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+          >
+            <div className="border-b border-slate-100 px-6 py-5 sm:px-8">
+              <h2 className="text-base font-semibold text-[#142D4E]">
+                Organization details
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {notFound || !profile?.company_name
+                  ? "Complete all three fields so clinicians can recognize your facility."
+                  : "Keep your public institution information accurate across job postings."}
+              </p>
+            </div>
+
+            <div className="grid gap-6 p-6 sm:p-8 md:grid-cols-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="company-name"
+                  className="block text-sm font-medium text-slate-900"
+                >
+                  Institution name
+                </label>
+                <input
+                  id="company-name"
+                  type="text"
+                  maxLength={255}
+                  value={form.company_name}
+                  onChange={setField("company_name")}
+                  placeholder="Birhan Medical Center"
+                  disabled={saving}
+                  className={INPUT_CLASS}
+                />
+                <p className="text-xs text-slate-400">
+                  Name on your operating license.
+                </p>
               </div>
 
-              <div>
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
-                    Institution Profile
-                  </h1>
-                  <VerifiedBadge
-                    status={profile?.verification_status}
-                    variant="employer"
-                    size="md"
-                  />
-                </div>
-                <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-200/90">
-                  Manage your organization's public identity shown to
-                  healthcare professionals across job postings, candidate
-                  invites, and your hiring workspace.
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="institution-type"
+                  className="block text-sm font-medium text-slate-900"
+                >
+                  Institution type
+                </label>
+                <select
+                  id="institution-type"
+                  value={form.institution_type}
+                  onChange={setField("institution_type")}
+                  disabled={saving}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Select a type</option>
+                  {INSTITUTION_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-xs text-slate-400">
+                  Category shown on job cards.
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="location"
+                  className="block text-sm font-medium text-slate-900"
+                >
+                  Primary location
+                </label>
+                <input
+                  id="location"
+                  type="text"
+                  list="city-presets"
+                  maxLength={255}
+                  value={form.location}
+                  onChange={setField("location")}
+                  placeholder="Addis Ababa"
+                  disabled={saving}
+                  className={INPUT_CLASS}
+                />
+                <datalist id="city-presets">
+                  {DEFAULT_CITY_OPTIONS.map((city) => (
+                    <option key={city} value={city} />
+                  ))}
+                </datalist>
+                <p className="text-xs text-slate-400">
+                  City of your main facility.
                 </p>
               </div>
             </div>
-          </div>
-        </motion.header>
 
-        {loading && !profile && !notFound ? (
-          <LoadingSkeleton count={3} />
-        ) : error ? (
-          <ErrorBanner message={error} onRetry={refresh} />
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: 0.4,
-              delay: 0.06,
-              ease: [0.22, 1, 0.36, 1],
-            }}
-            className="space-y-6"
-          >
-            {/* First-Time Setup Callout */}
-            {(notFound || !profile?.company_name) && (
-              <div
-                role="status"
-                className="flex items-start gap-3.5 rounded-2xl border border-[#18A999]/35 bg-gradient-to-r from-[#DDF5F0]/80 to-[#F2FBF9] px-5 py-4 text-sm text-[#142D4E] shadow-xs"
-              >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#18A999]/15 text-[#0F766E]">
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <p className="font-extrabold text-[#142D4E]">
-                    Complete your facility identity
-                  </p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                    Set up your hospital, clinic, or organization details below
-                    so clinicians immediately recognize your facility on job
-                    listings.
-                  </p>
-                </div>
+            {/* Bottom Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 bg-slate-50/80 px-6 py-4 sm:px-8">
+              <div aria-live="polite" className="text-sm font-medium">
+                {formError ? (
+                  <span className="text-red-600">{formError}</span>
+                ) : success ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#0F766E]">
+                    <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                    {success}
+                  </span>
+                ) : hasPendingChanges ? (
+                  <span className="text-amber-600">
+                    You have unsaved changes
+                  </span>
+                ) : (
+                  <span className="text-slate-400">All changes saved</span>
+                )}
               </div>
-            )}
 
-            {/* 2-Column Workspace */}
-            <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
-              {/* Primary Organization Form (8 / 9 cols) */}
-              <form
-                onSubmit={handleSubmit}
-                className="space-y-6 rounded-2xl border border-[#E2ECF5] bg-white p-5 shadow-[0_8px_30px_-12px_rgba(20,45,78,0.08)] sm:p-7 lg:col-span-8 xl:col-span-8"
-              >
-                <div className="border-b border-slate-100 pb-4">
-                  <h2 className="text-lg font-extrabold text-[#142D4E]">
-                    Organization Details
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                    This name, city, and institution category appear across your
-                    dashboard, job cards, and candidate views.
-                  </p>
-                </div>
-
-                {/* Inline Feedback Alerts */}
-                <AnimatePresence mode="wait">
-                  {(validationError || saveError) && (
-                    <motion.div
-                      key="error-alert"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      role="alert"
-                      className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
-                    >
-                      <AlertTriangle
-                        className="mt-0.5 h-4 w-4 shrink-0 text-red-600"
-                        aria-hidden="true"
-                      />
-                      <span>{validationError || saveError}</span>
-                    </motion.div>
-                  )}
-
-                  {saveSuccess && (
-                    <motion.div
-                      key="success-alert"
-                      initial={{ opacity: 0, y: -6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      role="status"
-                      className="flex items-start gap-3 rounded-xl border border-[#18A999]/35 bg-[#DDF5F0]/70 px-4 py-3 text-sm font-semibold text-[#0F6E64]"
-                    >
-                      <CheckCircle2
-                        className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]"
-                        aria-hidden="true"
-                      />
-                      <span>{saveSuccess}</span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Section 01: Brand & Legal Name */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#142D4E] text-[11px] font-extrabold text-white">
-                      01
-                    </span>
-                    <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#142D4E]">
-                      Facility Identity
-                    </h3>
-                  </div>
-
-                  <div>
-                    <div className="mb-1.5 flex items-center justify-between">
-                      <label
-                        htmlFor="employer-company-name"
-                        className="block text-xs font-bold uppercase tracking-wide text-slate-600"
-                      >
-                        Institution / Company Name{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <span className="text-[11px] text-slate-400">
-                        {form.company_name.length}/255
-                      </span>
-                    </div>
-
-                    <div className="relative">
-                      <Building2
-                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                        aria-hidden="true"
-                      />
-                      <input
-                        id="employer-company-name"
-                        type="text"
-                        maxLength={255}
-                        value={form.company_name}
-                        onChange={(e) =>
-                          handleFieldChange("company_name", e.target.value)
-                        }
-                        placeholder="e.g. Birhan Medical Center"
-                        disabled={saving}
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-                    <p className="mt-1.5 text-xs text-slate-400">
-                      Use your official registered hospital, clinic, or
-                      organization name matching your EFDA license.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="h-px bg-slate-100" />
-
-                {/* Section 02: Classification & Location */}
-                <div className="space-y-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[#142D4E] text-[11px] font-extrabold text-white">
-                      02
-                    </span>
-                    <h3 className="text-sm font-extrabold uppercase tracking-wide text-[#142D4E]">
-                      Location & Classification
-                    </h3>
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="employer-location"
-                        className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600"
-                      >
-                        Primary Location{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <MapPin
-                          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <input
-                          id="employer-location"
-                          type="text"
-                          list="employer-city-presets"
-                          maxLength={255}
-                          value={form.location}
-                          onChange={(e) =>
-                            handleFieldChange("location", e.target.value)
-                          }
-                          placeholder="e.g. Addis Ababa"
-                          disabled={saving}
-                          className={INPUT_CLASS}
-                        />
-                      </div>
-                      <datalist id="employer-city-presets">
-                        {DEFAULT_CITY_OPTIONS.map((city) => (
-                          <option key={city} value={city} />
-                        ))}
-                      </datalist>
-                    </div>
-
-                    <div>
-                      <label
-                        htmlFor="employer-institution-type"
-                        className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-600"
-                      >
-                        Institution Type{" "}
-                        <span className="text-red-500">*</span>
-                      </label>
-                      <div className="relative">
-                        <Landmark
-                          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                          aria-hidden="true"
-                        />
-                        <select
-                          id="employer-institution-type"
-                          value={form.institution_type}
-                          onChange={(e) =>
-                            handleFieldChange(
-                              "institution_type",
-                              e.target.value,
-                            )
-                          }
-                          disabled={saving}
-                          className={`${INPUT_CLASS} appearance-none pr-9`}
-                        >
-                          <option value="">Select institution type</option>
-                          {INSTITUTION_TYPE_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action Footer */}
-                <div className="flex flex-col-reverse items-center justify-between gap-3 border-t border-slate-100 pt-5 sm:flex-row">
-                  <div className="flex items-center gap-2 text-xs">
-                    {isDirty ? (
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
-                        <span className="h-2 w-2 animate-pulse rounded-full bg-amber-500" />
-                        Unsaved changes
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-400">
-                        <CheckCircle2
-                          className="h-3.5 w-3.5 text-[#18A999]"
-                          aria-hidden="true"
-                        />
-                        All changes synced
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex w-full items-center gap-2.5 sm:w-auto">
-                    {isDirty && (
-                      <button
-                        type="button"
-                        onClick={handleReset}
-                        disabled={saving}
-                        className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-[#142D4E] disabled:opacity-50 sm:flex-initial"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                        Discard
-                      </button>
-                    )}
-
-                    <motion.button
-                      type="submit"
-                      disabled={saving || !isDirty}
-                      whileHover={isDirty && !saving ? { y: -1 } : undefined}
-                      whileTap={isDirty && !saving ? { scale: 0.98 } : undefined}
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#18A999] to-[#128C7E] px-6 text-sm font-bold text-white shadow-md shadow-[#18A999]/25 transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none sm:flex-initial"
-                    >
-                      {saving && (
-                        <Loader2
-                          className="h-4 w-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {saving ? "Saving..." : "Save Changes"}
-                    </motion.button>
-                  </div>
-                </div>
-              </form>
-
-              {/* Right Column: Live Candidate Preview & Verification Card (4 cols) */}
-              <aside className="space-y-5 lg:sticky lg:top-6 lg:col-span-4 xl:col-span-4">
-                {/* Live Candidate Listing Preview */}
-                <div className="rounded-2xl border border-[#E2ECF5] bg-white p-5 shadow-[0_8px_30px_-12px_rgba(20,45,78,0.08)]">
-                  <div className="mb-3.5 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Eye
-                        className="h-4 w-4 text-[#18A999]"
-                        aria-hidden="true"
-                      />
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#142D4E]">
-                        Candidate Job Card Preview
-                      </h3>
-                    </div>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                      Live
-                    </span>
-                  </div>
-
-                  {/* Simulated Job Listing Card */}
-                  <div className="rounded-xl border border-slate-200/85 bg-gradient-to-b from-[#F8FAFC] to-white p-4">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#142D4E] to-[#1E4273] text-sm font-extrabold tracking-tight text-white shadow-xs">
-                        {previewInitials || <Building2 className="h-5 w-5" />}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <p className="truncate text-sm font-extrabold text-[#142D4E]">
-                            {previewName}
-                          </p>
-                          <VerifiedBadge
-                            status={profile?.verification_status}
-                            variant="employer"
-                            size="sm"
-                          />
-                        </div>
-
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin
-                              className="h-3.5 w-3.5 text-[#18A999]"
-                              aria-hidden="true"
-                            />
-                            {previewLocation}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Briefcase
-                              className="h-3.5 w-3.5 text-slate-400"
-                              aria-hidden="true"
-                            />
-                            {previewType}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3.5 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
-                      How clinicians see your organization header on active job
-                      openings.
-                    </div>
-                  </div>
-                </div>
-
-                {/* Facility License & Verification Status Card */}
-                <section
-                  aria-label="Facility verification status"
-                  className={`relative overflow-hidden rounded-2xl border p-5 shadow-[0_8px_30px_-12px_rgba(20,45,78,0.08)] ${isVerified
-                      ? "border-[#18A999]/35 bg-gradient-to-b from-[#F2FBF9] to-white"
-                      : "border-[#E2ECF5] bg-white"
-                    }`}
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  disabled={!hasPendingChanges || saving}
+                  className="h-10 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <div className="flex items-start gap-3.5">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isVerified
-                          ? "bg-[#18A999] text-white shadow-sm shadow-[#18A999]/25"
-                          : "bg-[#DDF5F0] text-[#0F766E]"
-                        }`}
-                    >
-                      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-sm font-extrabold text-[#142D4E]">
-                          Facility Verification
-                        </h2>
-                      </div>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        {isVerified
-                          ? "Your EFDA / Health Bureau operating license is verified. Your Verified Facility badge is active on all postings."
-                          : "Upload your facility operating license and TIN to display a Verified Facility badge and build clinician trust."}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <Link
-                      to="/employer/verification"
-                      className={`inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${isVerified
-                          ? "border border-[#18A999]/40 bg-white text-[#0F766E] hover:bg-[#DDF5F0]/50"
-                          : "bg-[#142D4E] text-white shadow-xs hover:bg-[#1C3D69]"
-                        }`}
-                    >
-                      <span>
-                        {isVerified
-                          ? "View Verification Credentials"
-                          : "Manage Verification"}
-                      </span>
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </section>
-              </aside>
+                  Discard
+                </button>
+                <button
+                  type="submit"
+                  disabled={!hasPendingChanges || saving}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#142D4E] px-5 text-sm font-medium text-white transition hover:bg-[#1E3F6B] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {saving && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {saving ? "Saving..." : "Save changes"}
+                </button>
+              </div>
             </div>
-          </motion.div>
-        )}
-      </div>
-    </MotionConfig>
+          </form>
+
+          {/* Horizontal Verification Strip */}
+          <section
+            className={`flex flex-col items-start justify-between gap-4 rounded-2xl border p-6 sm:flex-row sm:items-center sm:px-8 ${
+              isVerified
+                ? "border-[#0F766E]/25 bg-[#F0FDFA]"
+                : "border-slate-200 bg-white"
+            }`}
+          >
+            <div className="flex items-start gap-4 sm:items-center">
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                  isVerified
+                    ? "bg-[#0F766E] text-white"
+                    : "bg-slate-100 text-[#142D4E]"
+                }`}
+              >
+                {isVerified ? (
+                  <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <ShieldAlert className="h-5 w-5" aria-hidden="true" />
+                )}
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-[#142D4E]">
+                  {isVerified ? "Facility verified" : "Verify your facility"}
+                </h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  {isVerified
+                    ? "Your operating license is verified and the badge appears on your job postings."
+                    : "Submit your operating license and TIN to display a verified badge on job postings."}
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to="/employer/verification"
+              className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-xl px-4 text-sm font-medium transition ${
+                isVerified
+                  ? "border border-[#0F766E]/30 bg-white text-[#0F766E] hover:bg-[#0F766E]/5"
+                  : "bg-[#0F766E] text-white hover:bg-[#0B5F59]"
+              }`}
+            >
+              {isVerified ? "View verification" : "Manage verification"}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </section>
+        </div>
+      )}
+
+      <PasswordChangeForm className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" />
+    </div>
   );
 }

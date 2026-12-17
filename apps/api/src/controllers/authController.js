@@ -236,6 +236,28 @@ const updateMe = catchAsync(async (req, res, next) => {
   res.json({ success: true, data: sanitizeUser(updatedUser) });
 });
 
+const changePassword = catchAsync(async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const user = await User.findByIdWithPassword(req.user.id);
+
+  if (!user) {
+    return next(new ApiError("User not found", 404));
+  }
+  if (!(await bcrypt.compare(currentPassword, user.password))) {
+    return next(new ApiError("Current password is incorrect", 400));
+  }
+  if (currentPassword === newPassword) {
+    return next(
+      new ApiError("New password must be different from current password", 400),
+    );
+  }
+
+  const hashedPassword = await bcrypt.hash(newPassword, 12);
+  await User.updatePassword(req.user.id, hashedPassword);
+
+  res.json({ success: true, message: "Password changed successfully" });
+});
+
 /* ---------- Password reset ---------- */
 
 const MIN_FORGOT_PASSWORD_MS = Number(process.env.FORGOT_PASSWORD_MIN_MS || 80);
@@ -403,6 +425,7 @@ module.exports = {
   logout,
   getMe,
   updateMe,
+  changePassword,
   forgotPassword,
   resetPassword,
   uploadUserPhoto,

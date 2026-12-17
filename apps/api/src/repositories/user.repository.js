@@ -65,6 +65,14 @@ const findById = async (userId) => {
   return result.rows[0] || null;
 };
 
+const findByIdWithPassword = async (userId) => {
+  const result = await query(
+    `SELECT ${PUBLIC_COLUMNS}, password FROM users WHERE id = $1`,
+    [userId],
+  );
+  return result.rows[0] || null;
+};
+
 const updateById = async (userId, updates) => {
   const params = [];
   const setClauses = [];
@@ -570,6 +578,7 @@ module.exports = {
   createWithProfile,
   findByEmail,
   findById,
+  findByIdWithPassword,
   findAuthStatusById,
   findAdminAuthById,
   listAdminUsers,

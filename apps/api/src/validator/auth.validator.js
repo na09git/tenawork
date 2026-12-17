@@ -47,6 +47,14 @@ const updateMeValidation = validate([
         .withMessage("Valid email is required")
         .normalizeEmail(),
 ]);
+const changePasswordValidation = validate([
+    body("currentPassword")
+        .notEmpty()
+        .withMessage("Current password is required"),
+    body("newPassword")
+        .isLength({ min: 8 })
+        .withMessage("New password must be at least 8 characters"),
+]);
 const resetPasswordValidation = validate([
     body("password")
         .isLength({ min: 8 })
@@ -82,6 +90,7 @@ module.exports = {
     loginValidation,
     refreshValidation,
     updateMeValidation,
+    changePasswordValidation,
     resetPasswordValidation,
     forgotPasswordValidation,
     verifyEmailValidation,

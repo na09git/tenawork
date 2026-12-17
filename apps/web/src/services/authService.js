@@ -5,6 +5,7 @@ import api, {
   responseData,
 } from "./apiClient.js";
 import { useAuthStore } from "../store/useAuthStore.js";
+import { resolveProfilePhotoUrl } from "../utils/profilePhoto.js";
 
 let startupInitPromise = null;
 
@@ -42,6 +43,32 @@ export async function updateCurrentUser(values) {
     }),
   });
   return responseData(res);
+}
+
+export async function changeCurrentUserPassword(values) {
+  const res = await api.put("/auth/change-password", values);
+  return responseData(res);
+}
+
+export async function uploadCurrentUserPhoto(file, { full_name, email }) {
+  const formData = new FormData();
+  formData.append("full_name", full_name || "");
+  formData.append("email", email || "");
+  formData.append("photo", file);
+
+  const updatedUser = await updateCurrentUser(formData);
+  if (!updatedUser?.photo) {
+    throw new Error("The server did not return the saved profile photo.");
+  }
+
+  const photo = resolveProfilePhotoUrl(updatedUser.photo, Date.now());
+  const userUpdate = { photo };
+  if (updatedUser.full_name) userUpdate.full_name = updatedUser.full_name;
+  if (updatedUser.email) userUpdate.email = updatedUser.email;
+  if (updatedUser.updated_at) userUpdate.updated_at = updatedUser.updated_at;
+  useAuthStore.getState().updateUser(userUpdate);
+
+  return { ...updatedUser, photo };
 }
 
 export async function requestPasswordReset(email) {

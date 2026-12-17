@@ -5,6 +5,7 @@ const {
   refresh,
   logout,
   updateMe,
+  changePassword,
   getMe,
   forgotPassword,
   resetPassword,
@@ -17,6 +18,7 @@ const {
   registerValidation,
   loginValidation,
   updateMeValidation,
+  changePasswordValidation,
   forgotPasswordValidation,
   resetPasswordValidation,
   verifyEmailValidation,
@@ -62,6 +64,13 @@ router.patch(
   resizeUserPhoto,
   updateMeValidation,
   updateMe,
+);
+router.put(
+  "/change-password",
+  requireAuth,
+  authLimiter,
+  changePasswordValidation,
+  changePassword,
 );
 router.post(
   "/send-verification-otp",
