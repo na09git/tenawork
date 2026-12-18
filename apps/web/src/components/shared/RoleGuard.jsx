@@ -5,7 +5,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 const ROLE_HOME_ROUTES = {
   EMPLOYEE: "/pro/dashboard",
   EMPLOYER: "/employer/dashboard",
-  ADMIN: "/admin/verifications",
+  ADMIN: "/admin",
 };
 
 export default function RoleGuard({ allowedRoles = [] }) {
@@ -35,7 +35,10 @@ export default function RoleGuard({ allowedRoles = [] }) {
   }
 
   if (allowedRoles.length > 0 && !allowedRoles.includes(user?.role)) {
-    const fallbackRoute = ROLE_HOME_ROUTES[user?.role] || "/";
+    const fallbackRoute =
+      user?.role === "ADMIN" && user?.admin_role === "super_admin"
+        ? "/admin/verifications"
+        : ROLE_HOME_ROUTES[user?.role] || "/";
     return <Navigate to={fallbackRoute} replace />;
   }
 

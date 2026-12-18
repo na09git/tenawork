@@ -39,7 +39,7 @@ import VerificationPage from "@/features/verification/pages/VerificationPage.jsx
 import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
 import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboardingPage.jsx";
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
-import { getVisibleAdminNavLinks } from "@/features/admin/components/AdminSidebar.jsx";
+import { ADMIN_PAGES, getAccessibleAdminPages } from "@/features/admin/adminPages.js";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
 import useAdminPermissions from "@/features/admin/hooks/useAdminPermissions.js";
 import AdminOverviewPage from "@/features/admin/pages/AdminOverviewPage.jsx";
@@ -75,19 +75,26 @@ function AdminIndexRedirect() {
   if (!loaded || loading) {
     return null;
   }
-  if (hasPermission("overview:read")) {
-    return <Navigate to="/admin/overview" replace />;
-  }
-  const firstVisible = getVisibleAdminNavLinks(hasPermission)[0];
-  if (firstVisible) {
-    return <Navigate to={firstVisible.to} replace />;
+  const firstAccessiblePage = getAccessibleAdminPages(hasPermission)[0];
+  if (firstAccessiblePage) {
+    return <Navigate to={firstAccessiblePage.path} replace />;
   }
   return (
-    <PermissionGuard permission="overview:read" mode="route">
-      <AdminOverviewPage />
-    </PermissionGuard>
+    <div role="status" className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
+      No access assigned. Contact a Super Admin.
+    </div>
   );
 }
+
+const ADMIN_PAGE_COMPONENTS = {
+  overview: <AdminOverviewPage />,
+  verifications: <VerificationsPage />,
+  users: <UsersAndOrgsPage />,
+  taxonomy: <TaxonomyPage />,
+  ai: <AiGovernancePage />,
+  "audit-logs": <AuditLogPage />,
+  admins: <AdminManagementPage />,
+};
 
 export const router = createBrowserRouter([
   {
@@ -175,62 +182,14 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminIndexRedirect /> },
-              {
-                path: "overview",
+              ...ADMIN_PAGES.map(({ routePath, permission }) => ({
+                path: routePath,
                 element: (
-                  <PermissionGuard permission="overview:read" mode="route">
-                    <AdminOverviewPage />
+                  <PermissionGuard permission={permission} mode="route">
+                    {ADMIN_PAGE_COMPONENTS[routePath]}
                   </PermissionGuard>
                 ),
-              },
-              {
-                path: "verifications",
-                element: (
-                  <PermissionGuard permission="verifications:read" mode="route">
-                    <VerificationsPage />
-                  </PermissionGuard>
-                ),
-              },
-              {
-                path: "users",
-                element: (
-                  <PermissionGuard permission="users:read" mode="route">
-                    <UsersAndOrgsPage />
-                  </PermissionGuard>
-                ),
-              },
-              {
-                path: "taxonomy",
-                element: (
-                  <PermissionGuard permission="taxonomy:manage" mode="route">
-                    <TaxonomyPage />
-                  </PermissionGuard>
-                ),
-              },
-              {
-                path: "ai",
-                element: (
-                  <PermissionGuard permission="ai:read" mode="route">
-                    <AiGovernancePage />
-                  </PermissionGuard>
-                ),
-              },
-              {
-                path: "audit-logs",
-                element: (
-                  <PermissionGuard permission="audit:read" mode="route">
-                    <AuditLogPage />
-                  </PermissionGuard>
-                ),
-              },
-              {
-                path: "admins",
-                element: (
-                  <PermissionGuard permission="roles:manage" mode="route">
-                    <AdminManagementPage />
-                  </PermissionGuard>
-                ),
-              },
+              })),
             ],
           },
         ],

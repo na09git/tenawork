@@ -45,7 +45,9 @@ export function resolveNavbarAuthState({
     : isEmployer
       ? "/employer/dashboard"
       : isAdmin
-        ? "/admin/verifications"
+        ? user?.admin_role === "super_admin"
+          ? "/admin/verifications"
+          : "/admin"
         : null;
 
   const userLabel = isLoggedIn

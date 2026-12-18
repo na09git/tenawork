@@ -6,7 +6,7 @@ import { getSafeInternalPath } from "@/utils/safeRedirect";
 const ROLE_REDIRECTS = {
   EMPLOYEE: "/pro/dashboard",
   EMPLOYER: "/employer/dashboard",
-  ADMIN: "/admin/verifications",
+  ADMIN: "/admin",
 };
 
 const ONBOARDING_REDIRECTS = {
@@ -15,7 +15,10 @@ const ONBOARDING_REDIRECTS = {
 };
 
 export function resolvePostAuthDestination(user, rawNext) {
-  const roleDefault = ROLE_REDIRECTS[user?.role] || "/";
+  const roleDefault =
+    user?.role === "ADMIN" && user?.admin_role === "super_admin"
+      ? "/admin/verifications"
+      : ROLE_REDIRECTS[user?.role] || "/";
   const safePath = getSafeInternalPath(rawNext, roleDefault);
 
   // If a non-employee logs in with a return path to a /pro page, send them to their normal default

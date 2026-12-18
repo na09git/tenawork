@@ -3,6 +3,7 @@ import { Cpu, LayoutDashboard, ScrollText, ShieldAlert, ShieldCheck, Tags, Users
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAdminPermissions } from "@/features/admin/hooks/useAdminPermissions.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
+import { ADMIN_PAGES, getAccessibleAdminPages } from "@/features/admin/adminPages.js";
 
 export const ADMIN_ROLE_LABELS = {
   credentialing_reviewer: "Credentialing Reviewer",
@@ -11,49 +12,29 @@ export const ADMIN_ROLE_LABELS = {
   super_admin: "Super Admin",
 };
 
-export const ADMIN_LINKS = [
-  {
-    label: "Overview",
-    to: "/admin/overview",
-    icon: LayoutDashboard,
-    permission: "overview:read",
-  },
-  {
-    label: "Verification queue",
-    to: "/admin/verifications",
-    icon: ShieldCheck,
-    permission: "verifications:read",
-  },
-  {
-    label: "Users & orgs",
-    to: "/admin/users",
-    icon: Users,
-    permission: "users:read",
-  },
-  {
-    label: "Taxonomy",
-    to: "/admin/taxonomy",
-    icon: Tags,
-    permission: "taxonomy:manage",
-  },
-  {
-    label: "AI Governance",
-    to: "/admin/ai",
-    icon: Cpu,
-    permission: "ai:read",
-  },
-  {
-    label: "Audit logs",
-    to: "/admin/audit-logs",
-    icon: ScrollText,
-    permission: "audit:read",
-  },
-  { label: "Admin management", to: "/admin/admins", icon: UserCog, permission: "roles:manage" },
-];
+const ADMIN_PAGE_ICONS = {
+  overview: LayoutDashboard,
+  verifications: ShieldCheck,
+  users: Users,
+  taxonomy: Tags,
+  ai: Cpu,
+  "audit-logs": ScrollText,
+  admins: UserCog,
+};
+
+export const ADMIN_LINKS = ADMIN_PAGES.map((page) => ({
+  ...page,
+  to: page.path,
+  icon: ADMIN_PAGE_ICONS[page.routePath],
+}));
 
 export function getVisibleAdminNavLinks(hasPermission) {
   if (typeof hasPermission !== "function") return [];
-  return ADMIN_LINKS.filter((item) => !item.permission || hasPermission(item.permission));
+  return getAccessibleAdminPages(hasPermission).map((page) => ({
+    ...page,
+    to: page.path,
+    icon: ADMIN_PAGE_ICONS[page.routePath],
+  }));
 }
 
 const ITEM_CLASS =

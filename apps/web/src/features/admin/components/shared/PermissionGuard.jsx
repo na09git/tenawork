@@ -11,7 +11,7 @@ export default function PermissionGuard({
   fallback = null,
   children,
 }) {
-  const { loaded, loading, error, hasPermission, hasAnyPermission, refresh } =
+  const { loaded, error, hasPermission, hasAnyPermission, refresh } =
     useAdminPermissions();
 
   const allowed = Array.isArray(anyOf)
@@ -21,7 +21,7 @@ export default function PermissionGuard({
       : true;
 
   if (mode === "route") {
-    if (loading || !loaded) {
+    if (!loaded) {
       if (error) {
         return <ErrorBanner message={error} onRetry={refresh} />;
       }
@@ -56,6 +56,6 @@ export default function PermissionGuard({
     return children;
   }
 
-  if (!loaded && loading) return fallback;
+  if (!loaded) return fallback;
   return allowed ? children : fallback;
 }
