@@ -17,8 +17,20 @@ export async function getAuditLogs(params = {}) {
   };
 }
 
-export async function listAdminUsers() {
-  return responseData(await api.get("/admin/admins"));
+export async function listAdminUsers(params = {}) {
+  return responseData(await api.get("/admin/admins", { params }));
+}
+
+export async function getAdminAccount(userId) {
+  return responseData(await api.get(`/admin/admins/${userId}`));
+}
+
+export async function createAdminAccount(payload) {
+  return responseData(await api.post("/admin/admins", payload));
+}
+
+export async function setAdminAccountStatus(userId, payload) {
+  return responseData(await api.patch(`/admin/admins/${userId}/status`, payload));
 }
 
 export async function updateAdminRole(userId, payload) {
@@ -168,6 +180,9 @@ const adminService = {
   getMyAdminPermissions,
   getAuditLogs,
   listAdminUsers,
+  getAdminAccount,
+  createAdminAccount,
+  setAdminAccountStatus,
   updateAdminRole,
   getAdminUsers,
   getAdminUserDetail,

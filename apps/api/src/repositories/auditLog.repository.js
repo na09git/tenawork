@@ -1,4 +1,16 @@
-const { query } = require("../config/db");
+const { pool, query } = require("../config/db");
+
+const listForTarget = async ({ targetType, targetId, limit = 20 } = {}, client = pool) => {
+  const result = await client.query(
+    `SELECT id, action, actor_email, admin_role, reason, created_at
+     FROM audit_logs
+     WHERE target_type = $1 AND target_id = $2
+     ORDER BY created_at DESC
+     LIMIT $3`,
+    [targetType, String(targetId), limit],
+  );
+  return result.rows;
+};
 
 const insertAuditLog = async (
   {
@@ -143,4 +155,5 @@ const listAuditLogs = async ({
 module.exports = {
   insertAuditLog,
   listAuditLogs,
+  listForTarget,
 };

@@ -110,12 +110,12 @@ const updateById = async (userId, updates) => {
 
 // ---- Password reset ----
 
-const setResetToken = async (userId, token, expiry) => {
-  await query(
+const setResetToken = async (userId, tokenHash, expiresAt, client = pool) => {
+  await client.query(
     `UPDATE users
      SET password_reset_token = $1, password_reset_token_expiry = $2
      WHERE id = $3`,
-    [token, expiry, userId],
+    [tokenHash, expiresAt, userId],
   );
 };
 
@@ -206,21 +206,57 @@ const findAdminAuthById = async (userId) => {
   return result.rows[0] || null;
 };
 
-const listAdminUsers = async () => {
-  const result = await query(
-    `SELECT id, email, full_name, role, admin_role, created_at, updated_at
+const createAdminUser = async ({ email, full_name, hashedPassword, adminRole }, client = null) => {
+  const exec = client ? client.query.bind(client) : query;
+  const result = await exec(
+    `INSERT INTO users (email, full_name, password, role, admin_role, is_email_verified)
+     VALUES ($1, $2, $3, 'ADMIN', $4, false)
+     RETURNING id, email, full_name, role, admin_role, is_suspended, created_at, updated_at`,
+    [email, full_name, hashedPassword, adminRole],
+  );
+  return result.rows[0] || null;
+};
+
+const findAdminById = async (id, dbClient = null) => {
+  const exec = dbClient ? dbClient.query.bind(dbClient) : query;
+  const result = await exec(`SELECT id, email, full_name, role, admin_role, is_suspended, created_at, updated_at FROM users WHERE id = $1 AND role = 'ADMIN' AND admin_role IS NOT NULL`, [id]);
+  return result.rows[0] || null;
+};
+
+const searchAdminUsers = async ({ q = '', role = '', status = '' } = {}) => {
+  const params = [];
+  const where = ["role='ADMIN'", 'admin_role IS NOT NULL'];
+  if (q.trim()) { params.push(`%${q.trim()}%`); where.push(`(full_name ILIKE $${params.length} OR email ILIKE $${params.length})`); }
+  if (role) { params.push(role); where.push(`admin_role=$${params.length}`); }
+  if (status === 'active' || status === 'inactive') { params.push(status === 'inactive'); where.push(`COALESCE(is_suspended, false)=$${params.length}`); }
+  const result = await query(`SELECT id, email, full_name, role, admin_role, is_suspended, created_at, updated_at FROM users WHERE ${where.join(' AND ')} ORDER BY created_at DESC`, params);
+  return result.rows;
+};
+
+const setAdminStatus = async (id, inactive, client = null) => {
+  const exec = client ? client.query.bind(client) : query;
+  const result = await exec(`UPDATE users SET is_suspended=$1, updated_at=NOW() WHERE id=$2 AND role='ADMIN' AND admin_role IS NOT NULL RETURNING id, email, full_name, role, admin_role, is_suspended, created_at, updated_at`, [inactive, id]);
+  return result.rows[0] || null;
+};
+
+const countActiveSuperAdmins = async ({ excludeUserId }, client = pool) => {
+  const result = await client.query(
+    `SELECT COUNT(*)::int AS count
      FROM users
      WHERE role = 'ADMIN'
-     ORDER BY created_at ASC`,
+       AND admin_role = 'super_admin'
+       AND COALESCE(is_suspended, false) = false
+       AND id <> $1`,
+    [excludeUserId],
   );
-  return result.rows;
+  return Number(result.rows[0]?.count || 0);
 };
 
 const lockAdminUsers = async (client) => {
   const result = await client.query(
     `SELECT id, email, full_name, role, admin_role
      FROM users
-     WHERE role = 'ADMIN'
+     WHERE role = 'ADMIN' AND admin_role IS NOT NULL
      ORDER BY id ASC
      FOR UPDATE`,
   );
@@ -233,9 +269,9 @@ const updateAdminRole = async (userId, adminRole, dbClient = null) => {
     `UPDATE users
      SET admin_role = $1,
          updated_at = NOW()
-     WHERE id = $2 AND role = 'ADMIN'
+     WHERE id = $2 AND role = 'ADMIN' AND admin_role IS NOT NULL
      RETURNING id, email, full_name, role, admin_role, created_at, updated_at`,
-    [adminRole ?? null, userId],
+    [adminRole, userId],
   );
   return result.rows[0] || null;
 };
@@ -581,7 +617,11 @@ module.exports = {
   findByIdWithPassword,
   findAuthStatusById,
   findAdminAuthById,
-  listAdminUsers,
+  createAdminUser,
+  findAdminById,
+  searchAdminUsers,
+  setAdminStatus,
+  countActiveSuperAdmins,
   listDirectoryUsers,
   findDirectoryAccountDetail,
   lockAdminUsers,

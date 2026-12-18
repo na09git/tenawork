@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { Cpu, LayoutDashboard, ScrollText, ShieldAlert, ShieldCheck, Tags, Users } from "lucide-react";
+import { Cpu, LayoutDashboard, ScrollText, ShieldAlert, ShieldCheck, Tags, Users, UserCog } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAdminPermissions } from "@/features/admin/hooks/useAdminPermissions.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
@@ -48,6 +48,7 @@ export const ADMIN_LINKS = [
     icon: ScrollText,
     permission: "audit:read",
   },
+  { label: "Admin management", to: "/admin/admins", icon: UserCog, permission: "roles:manage" },
 ];
 
 export function getVisibleAdminNavLinks(hasPermission) {

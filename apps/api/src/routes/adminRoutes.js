@@ -4,6 +4,9 @@ const {
   getAdminOverview,
   listAuditLogs,
   listAdmins,
+  getAdmin,
+  createAdmin,
+  setAdminStatus,
   updateAdminRole,
   listVerifications,
   claimVerification,
@@ -66,6 +69,10 @@ router.get(
   requireAdminPermission("roles:manage"),
   listAdmins,
 );
+
+router.post("/admins", adminSensitiveLimiter, requireAdminPermission("roles:manage"), createAdmin);
+router.get("/admins/:userId", requireAdminPermission("roles:manage"), getAdmin);
+router.patch("/admins/:userId/status", adminSensitiveLimiter, requireAdminPermission("roles:manage"), setAdminStatus);
 
 router.patch(
   "/roles/:userId",

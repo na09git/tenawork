@@ -1,4 +1,9 @@
 const { pool } = require("../config/db");
+const Transaction = require("../repositories/transaction.repository");
+const bcrypt = require("bcrypt");
+const crypto = require("crypto");
+const { sendPasswordResetEmail } = require("../utils/sendPasswordResetEmail");
+const { generateResetToken } = require("../utils/generateTokens");
 const { ADMIN_ROLES } = require("../constants/adminPermissions");
 const { REJECTION_REASON_CODES } = require("../constants/verificationWorkflow");
 const AuditLog = require("../repositories/auditLog.repository");
@@ -76,12 +81,78 @@ const listAuditLogs = catchAsync(async (req, res) => {
   });
 });
 
-const listAdmins = catchAsync(async (_req, res) => {
-  const admins = await User.listAdminUsers();
+const listAdmins = catchAsync(async (req, res) => {
+  const { q = "", role = "", status = "" } = req.query || {};
+  if (role && !ADMIN_ROLES.includes(String(role))) throw new ApiError("Invalid admin role filter", 400);
+  if (status && !["active", "inactive"].includes(String(status))) throw new ApiError("Status must be active or inactive", 400);
+  const admins = await User.searchAdminUsers({ q: String(q), role: String(role), status: String(status) });
   res.status(200).json({
     success: true,
     data: admins,
   });
+});
+
+const getAdmin = catchAsync(async (req, res, next) => {
+  const admin = await User.findAdminById(req.params.userId);
+  if (!admin) return next(new ApiError("Admin user not found", 404));
+  const recentAuditEvents = await AuditLog.listForTarget({
+    targetType: "admin_user",
+    targetId: String(req.params.userId),
+  });
+  res.json({ success: true, data: { ...admin, recentAuditEvents } });
+});
+
+const createAdmin = catchAsync(async (req,res,next) => {
+ const fullName=String(req.body?.full_name || '').trim();
+ const email=String(req.body?.email || '').trim().toLowerCase();
+ const adminRole=String(req.body?.adminRole || req.body?.role || '').trim();
+ const reason=String(req.body?.reason || 'Administrator account created').trim();
+ if(fullName.length<2 || fullName.length>120) return next(new ApiError('Full name must be between 2 and 120 characters',400));
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return next(new ApiError('A valid email is required',400));
+ if(!ADMIN_ROLES.includes(adminRole)) return next(new ApiError(`adminRole must be one of: ${ADMIN_ROLES.join(', ')}`,400));
+ if(await User.findByEmail(email)) return next(new ApiError('Email is already registered',409));
+ const client=await pool.connect(); let created; let rawToken;
+ try {
+  await Transaction.begin(client);
+  const hashedPassword=await bcrypt.hash(crypto.randomBytes(32).toString('hex'),12);
+  created=await User.createAdminUser({email,full_name:fullName,hashedPassword,adminRole},client);
+  rawToken=generateResetToken(created.id);
+  const tokenHash=crypto.createHash('sha256').update(String(rawToken)).digest('hex');
+  await User.setResetToken(created.id, tokenHash, new Date(Date.now()+15*60*1000), client);
+  await recordAdminAudit({client,req,action:'admin.created',targetType:'admin_user',targetId:created.id,afterValue:{email,admin_role:adminRole},reason,isMutation:true});
+  await Transaction.commit(client);
+ } catch(e) { await Transaction.rollback(client); throw e; } finally {client.release();}
+ let invitationSent=false;
+ try { const result=await sendPasswordResetEmail(email,rawToken); invitationSent=Boolean(result?.delivered); } catch(e) { console.error('Administrator invitation delivery failed:', e.message); }
+ res.status(201).json({success:true,data:created,invitationSent,message:invitationSent?'Administrator created and invitation sent':'Administrator created; invitation email is not configured or could not be delivered'});
+});
+
+const setAdminStatus = catchAsync(async (req, res, next) => {
+  const { userId } = req.params;
+  const active = req.body?.active;
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  if (typeof active !== "boolean") return next(new ApiError("active must be true or false", 400));
+  if (reason.length < 3 || reason.length > 500) return next(new ApiError("A reason between 3 and 500 characters is required", 400));
+  if (String(userId) === String(req.user.id) && !active) return next(new ApiError("Administrators cannot deactivate their own account", 403));
+
+  const client = await pool.connect();
+  try {
+    await Transaction.begin(client);
+    const target = await User.findAdminById(userId, client);
+    if (!target) { await Transaction.rollback(client); return next(new ApiError("Admin user not found", 404)); }
+    if (!active && target.admin_role === "super_admin" && !target.is_suspended) {
+      const count = await User.countActiveSuperAdmins({ excludeUserId: userId }, client);
+      if (count < 1) { await Transaction.rollback(client); return next(new ApiError("At least one active super_admin account must remain", 400)); }
+    }
+    const updated = await User.setAdminStatus(userId, !active, client);
+    if (!active) await RefreshToken.revokeAllForUser(userId, client);
+    await recordAdminAudit({ client, req, actor: req.adminActor, action: active ? "admin.activated" : "admin.deactivated", targetType: "admin_user", targetId: userId, beforeValue: { is_suspended: target.is_suspended }, afterValue: { is_suspended: !active }, reason, isMutation: true });
+    await Transaction.commit(client);
+    res.json({ success: true, message: active ? "Admin activated" : "Admin deactivated", data: updated });
+  } catch (err) {
+    try { await Transaction.rollback(client); } catch {}
+    throw err;
+  } finally { client.release(); }
 });
 
 const updateAdminRole = catchAsync(async (req, res, next) => {
@@ -94,14 +165,11 @@ const updateAdminRole = catchAsync(async (req, res, next) => {
     );
   }
 
-  const nextRole =
-    adminRole === null || adminRole === ""
-      ? null
-      : String(adminRole).trim();
-  if (nextRole !== null && !ADMIN_ROLES.includes(nextRole)) {
+  const nextRole = typeof adminRole === "string" ? adminRole.trim() : "";
+  if (!ADMIN_ROLES.includes(nextRole)) {
     return next(
       new ApiError(
-        `adminRole must be one of: ${ADMIN_ROLES.join(", ")}, or null`,
+        `adminRole must be one of: ${ADMIN_ROLES.join(", ")}`,
         400,
       ),
     );
@@ -116,23 +184,23 @@ const updateAdminRole = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const admins = await User.lockAdminUsers(client);
     const target = admins.find((u) => String(u.id) === String(userId));
     if (!target) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Admin user not found", 404));
     }
 
     const remainingSuperAdmins = admins.filter((u) => {
       const effectiveRole =
         String(u.id) === String(target.id) ? nextRole : u.admin_role;
-      return effectiveRole === "super_admin";
+      return effectiveRole === "super_admin" && !u.is_suspended;
     }).length;
 
     if (remainingSuperAdmins < 1) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(
         new ApiError(
           "Cannot change role: at least one super_admin account must remain active",
@@ -155,7 +223,7 @@ const updateAdminRole = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
 
     res.status(200).json({
       success: true,
@@ -164,7 +232,7 @@ const updateAdminRole = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -219,7 +287,7 @@ const claimVerification = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await Verification.claimVerification({
       role: normalizedRole,
@@ -229,15 +297,15 @@ const claimVerification = catchAsync(async (req, res, next) => {
     });
 
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Verification profile not found", 404));
     }
     if (outcome?.conflict) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError(outcome.conflict, 409));
     }
     if (outcome?.invalidTransition) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError(outcome.invalidTransition, 409));
     }
 
@@ -263,7 +331,7 @@ const claimVerification = catchAsync(async (req, res, next) => {
       });
     }
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "Verification item claimed for review",
@@ -271,7 +339,7 @@ const claimVerification = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -297,7 +365,7 @@ const releaseVerification = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await Verification.releaseVerification({
       role: normalizedRole,
@@ -308,11 +376,11 @@ const releaseVerification = catchAsync(async (req, res, next) => {
     });
 
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Verification profile not found", 404));
     }
     if (outcome?.conflict) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError(outcome.conflict, 409));
     }
 
@@ -329,7 +397,7 @@ const releaseVerification = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "Verification lock released",
@@ -337,7 +405,7 @@ const releaseVerification = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -475,7 +543,7 @@ const reviewVerification = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await Verification.reviewProfileVerification({
       role: normalizedRole,
@@ -489,15 +557,15 @@ const reviewVerification = catchAsync(async (req, res, next) => {
     });
 
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Verification profile not found", 404));
     }
     if (outcome?.invalidInput) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError(outcome.invalidInput, 400));
     }
     if (outcome?.invalidTransition || outcome?.conflict) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(
         new ApiError(outcome.invalidTransition || outcome.conflict, 409),
       );
@@ -539,7 +607,7 @@ const reviewVerification = catchAsync(async (req, res, next) => {
       });
     }
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
 
     res.status(200).json({
       success: true,
@@ -553,7 +621,7 @@ const reviewVerification = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -642,27 +710,27 @@ const handleSuspensionTransition = (shouldSuspend) =>
 
     const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      await Transaction.begin(client);
 
       const target = await User.lockUserById(userId, client);
       if (!target) {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
         return next(new ApiError("User account not found", 404));
       }
 
       if (target.role === "ADMIN") {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
         return next(
           new ApiError("ADMIN accounts cannot be suspended from the user directory", 403),
         );
       }
 
       if (shouldSuspend && target.is_suspended) {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
         return next(new ApiError("User account is already suspended", 409));
       }
       if (!shouldSuspend && !target.is_suspended) {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
         return next(new ApiError("User account is already active", 409));
       }
 
@@ -705,7 +773,7 @@ const handleSuspensionTransition = (shouldSuspend) =>
         dbClient: client,
       });
 
-      await client.query("COMMIT");
+      await Transaction.commit(client);
 
       res.status(200).json({
         success: true,
@@ -716,7 +784,7 @@ const handleSuspensionTransition = (shouldSuspend) =>
       });
     } catch (err) {
       try {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
       } catch {
         // Ignore rollback failure
       }
@@ -755,7 +823,7 @@ const startSupportPreview = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const session = await Impersonation.createSession(
       {
@@ -786,7 +854,7 @@ const startSupportPreview = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
 
     res.status(201).json({
       success: true,
@@ -803,7 +871,7 @@ const startSupportPreview = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -905,7 +973,7 @@ const endSupportPreview = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
     const ended = await Impersonation.endSession(
       session.id,
       { endedReason },
@@ -931,7 +999,7 @@ const endSupportPreview = catchAsync(async (req, res, next) => {
       });
     }
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
 
     res.status(200).json({
       success: true,
@@ -940,7 +1008,7 @@ const endSupportPreview = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1054,7 +1122,7 @@ const createTaxonomyTerm = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const created = await Taxonomy.createTerm(
       { category, name, synonyms, reason, adminUser: req.adminActor },
@@ -1074,7 +1142,7 @@ const createTaxonomyTerm = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(201).json({
       success: true,
       message: "Taxonomy term created",
@@ -1082,7 +1150,7 @@ const createTaxonomyTerm = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1113,14 +1181,14 @@ const updateTaxonomyTerm = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await Taxonomy.updateTerm(
       { termId, name, synonyms, reason, adminUser: req.adminActor },
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Taxonomy term not found", 404));
     }
 
@@ -1140,7 +1208,7 @@ const updateTaxonomyTerm = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "Taxonomy term updated",
@@ -1149,7 +1217,7 @@ const updateTaxonomyTerm = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1171,14 +1239,14 @@ const handleTaxonomyStatus = (targetStatus) =>
 
     const client = await pool.connect();
     try {
-      await client.query("BEGIN");
+      await Transaction.begin(client);
 
       const outcome = await Taxonomy.changeTermStatus(
         { termId, targetStatus, reason, adminUser: req.adminActor },
         client,
       );
       if (outcome?.notFound) {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
         return next(new ApiError("Taxonomy term not found", 404));
       }
 
@@ -1198,7 +1266,7 @@ const handleTaxonomyStatus = (targetStatus) =>
         isMutation: true,
       });
 
-      await client.query("COMMIT");
+      await Transaction.commit(client);
       res.status(200).json({
         success: true,
         message:
@@ -1209,7 +1277,7 @@ const handleTaxonomyStatus = (targetStatus) =>
       });
     } catch (err) {
       try {
-        await client.query("ROLLBACK");
+        await Transaction.rollback(client);
       } catch {
         // Ignore rollback failure
       }
@@ -1233,7 +1301,7 @@ const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await Taxonomy.mergeTerms(
       {
@@ -1245,7 +1313,7 @@ const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError(outcome.notFound, 404));
     }
 
@@ -1268,7 +1336,7 @@ const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "Taxonomy term merged",
@@ -1280,7 +1348,7 @@ const mergeTaxonomyTerms = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1332,7 +1400,7 @@ const createAiDraft = catchAsync(async (req, res) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const created = await AiConfig.createDraft(
       { name, modelKey, weights, reason, adminUser: req.adminActor },
@@ -1352,7 +1420,7 @@ const createAiDraft = catchAsync(async (req, res) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(201).json({
       success: true,
       message: "AI scoring draft created",
@@ -1360,7 +1428,7 @@ const createAiDraft = catchAsync(async (req, res) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1377,14 +1445,14 @@ const updateAiDraft = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await AiConfig.updateDraft(
       { configId, name, modelKey, weights, reason },
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("AI configuration not found", 404));
     }
 
@@ -1401,7 +1469,7 @@ const updateAiDraft = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "AI configuration draft updated",
@@ -1409,7 +1477,7 @@ const updateAiDraft = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1447,7 +1515,7 @@ const simulateAiConfig = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await AiConfig.recordSimulationResult(
       {
@@ -1461,7 +1529,7 @@ const simulateAiConfig = catchAsync(async (req, res, next) => {
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("AI configuration not found", 404));
     }
 
@@ -1481,7 +1549,7 @@ const simulateAiConfig = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "Simulation completed",
@@ -1492,7 +1560,7 @@ const simulateAiConfig = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1511,14 +1579,14 @@ const approveAiConfig = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await AiConfig.approveConfig(
       { configId, adminUser: req.adminActor },
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("AI configuration not found", 404));
     }
 
@@ -1535,7 +1603,7 @@ const approveAiConfig = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     res.status(200).json({
       success: true,
       message: "AI configuration approved for publish",
@@ -1543,7 +1611,7 @@ const approveAiConfig = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1559,14 +1627,14 @@ const publishAiConfig = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await AiConfig.publishConfig(
       { configId, reason, adminUser: req.adminActor },
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("AI configuration not found", 404));
     }
 
@@ -1583,7 +1651,7 @@ const publishAiConfig = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     AiConfig.invalidatePublishedConfigCache();
 
     res.status(200).json({
@@ -1593,7 +1661,7 @@ const publishAiConfig = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1614,14 +1682,14 @@ const rollbackAiConfig = catchAsync(async (req, res, next) => {
 
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await Transaction.begin(client);
 
     const outcome = await AiConfig.rollbackToConfig(
       { sourceConfigId: configId, reason, adminUser: req.adminActor },
       client,
     );
     if (outcome?.notFound) {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
       return next(new ApiError("Source AI configuration not found", 404));
     }
 
@@ -1641,7 +1709,7 @@ const rollbackAiConfig = catchAsync(async (req, res, next) => {
       isMutation: true,
     });
 
-    await client.query("COMMIT");
+    await Transaction.commit(client);
     AiConfig.invalidatePublishedConfigCache();
 
     res.status(200).json({
@@ -1651,7 +1719,7 @@ const rollbackAiConfig = catchAsync(async (req, res, next) => {
     });
   } catch (err) {
     try {
-      await client.query("ROLLBACK");
+      await Transaction.rollback(client);
     } catch {
       // Ignore rollback failure
     }
@@ -1717,6 +1785,9 @@ module.exports = {
   getAdminOverview,
   listAuditLogs,
   listAdmins,
+  getAdmin,
+  createAdmin,
+  setAdminStatus,
   updateAdminRole,
   listVerifications,
   claimVerification,
