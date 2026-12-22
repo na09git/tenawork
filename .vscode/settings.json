@@ -11,5 +11,12 @@
       "database": "tenawork",
       "username": "postgres"
     }
+  ],
+  "python-envs.pythonProjects": [
+    {
+      "path": "apps/ai-engine",
+      "envManager": "ms-python.python:venv",
+      "packageManager": "ms-python.python:pip"
+    }
   ]
 }
