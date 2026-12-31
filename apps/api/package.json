@@ -6,6 +6,7 @@
   "scripts": {
     "start": "nodemon src/server.js",
     "start:prod": "node src/server.js",
+    "test": "node --import ./tests/testSafety.js --test tests/*.test.js",
     "db:init": "node database/migrate.js",
     "db:migrate": "node database/migrate.js",
     "db:seed": "psql -U postgres -d tenawork -f database/seed.sql"

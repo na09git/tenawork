@@ -58,6 +58,7 @@ test.before(async () => {
   User.findAdminAuthById = async (id) => accountById[id] || null;
 
   Announcement.findAll = async () => [...rows];
+  Announcement.countAll = async () => rows.length;
   Announcement.create = async (payload) => {
     const item = { id: 1, ...payload, created_at: new Date().toISOString() };
     rows.unshift(item);
