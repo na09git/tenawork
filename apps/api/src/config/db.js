@@ -15,10 +15,6 @@ const pool = process.env.DATABASE_URL
       password: process.env.DB_PASSWORD,
     });
 
-pool.on("connect", () => {
-  console.log("Successfully connected to PostgreSQL database");
-});
-
 pool.on("error", (err) => {
   console.error("Unexpected error on idle client", err);
 });

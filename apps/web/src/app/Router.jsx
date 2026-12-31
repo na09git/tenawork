@@ -2,60 +2,54 @@ import {
   createBrowserRouter,
   Navigate,
   Outlet,
+  useNavigation,
   useLocation,
   useParams,
 } from "react-router-dom";
 import RoleGuard from "@/components/shared/RoleGuard.jsx";
+import Loader from "@/components/shared/Loader.jsx";
 import CookieConsent from "@/components/CookieConsent.jsx";
 import AppShell from "@/components/layout/AppShell.jsx";
 import PublicLayout from "@/components/layout/PublicLayout.jsx";
-import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
-import LandingPage from "@/features/landing/LandingPage.jsx";
-import LoginForm from "@/features/auth/components/LoginForm.jsx";
-import RegisterForm from "@/features/auth/components/RegisterForm.jsx";
-import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage.jsx";
-import ResetPasswordPage from "@/features/auth/pages/ResetPasswordPage.jsx";
-import TermsPage from "@/features/public/pages/TermsPage.jsx";
-import PrivacyPage from "@/features/public/pages/PrivacyPage.jsx";
-import HelpPage from "@/features/public/pages/HelpPage.jsx";
-import ProDashboardPage from "@/features/professional/pages/ProDashboardPage.jsx";
-import JobDiscoveryPage from "@/features/professional/pages/JobDiscoveryPage.jsx";
-import JobDetailsPage from "@/features/professional/pages/JobDetailsPage.jsx";
-import SavedJobsPage from "@/features/professional/pages/SavedJobsPage.jsx";
-import ApplicationsPage from "@/features/professional/pages/ApplicationsPage.jsx";
-import PreferenceWizardPage from "@/features/professional/pages/PreferenceWizardPage.jsx";
-import ProProfile from "@/features/professional/pages/Profile";
 import EmployerLayout from "@/components/layout/EmployerLayout.jsx";
-import EmployerDashboardPage from "@/features/employer/pages/EmployerDashboardPage.jsx";
-import ActiveJobsPage from "@/features/employer/pages/ActiveJobsPage.jsx";
-import JobApplicantsPage from "@/features/employer/pages/JobApplicantsPage.jsx";
-import PostJobPage from "@/features/employer/pages/PostJobPage.jsx";
-import EditJobPage from "@/features/employer/pages/EditJobPage.jsx";
-import CandidateMatchingPage from "@/features/employer/pages/CandidateMatchingPage.jsx";
-import CandidateProfilePage from "@/features/employer/pages/CandidateProfilePage.jsx";
-import EmployerProfilePage from "@/features/employer/pages/EmployerProfilePage.jsx";
-import MessagesPage from "@/features/messaging/MessagesPage.jsx";
-import VerificationPage from "@/features/verification/pages/VerificationPage.jsx";
-import ProOnboardingPage from "@/features/verification/pages/ProOnboardingPage.jsx";
-import EmployerOnboardingPage from "@/features/verification/pages/EmployerOnboardingPage.jsx";
+import AuthLayout from "@/features/auth/components/AuthLayout.jsx";
 import AdminLayout from "@/features/admin/components/AdminLayout.jsx";
-import { ADMIN_PAGES, getAccessibleAdminPages } from "@/features/admin/adminPages.js";
+import {
+  ADMIN_PAGES,
+  getAccessibleAdminPages,
+} from "@/features/admin/adminPages.js";
 import PermissionGuard from "@/features/admin/components/shared/PermissionGuard.jsx";
 import useAdminPermissions from "@/features/admin/hooks/useAdminPermissions.js";
-import AdminOverviewPage from "@/features/admin/pages/AdminOverviewPage.jsx";
-import VerificationsPage from "@/features/admin/pages/VerificationsPage.jsx";
-import UsersAndOrgsPage from "@/features/admin/pages/UsersAndOrgsPage.jsx";
-import AiGovernancePage from "@/features/admin/pages/AiGovernancePage.jsx";
-import TaxonomyPage from "@/features/admin/pages/TaxonomyPage.jsx";
-import AuditLogPage from "@/features/admin/pages/AuditLogPage.jsx";
-import AdminManagementPage from "@/features/admin/pages/AdminManagementPage.jsx";
+
+// Downloads a page only when it is visited
+const page = (load, props) => async () => {
+  const { default: Page } = await load();
+  return { Component: () => <Page {...props} /> };
+};
 
 function RootLayout() {
+  const navigation = useNavigation();
   return (
     <>
       <Outlet />
+      {navigation.state === "loading" && <Loader overlay />}
       <CookieConsent />
     </>
+  );
+}
+
+function ErrorPage() {
+  return (
+    <div role="alert" className="mx-auto mt-24 max-w-lg p-8 text-center">
+      <p className="mb-4 text-slate-600">Something went wrong.</p>
+      <button
+        type="button"
+        className="underline"
+        onClick={() => window.location.reload()}
+      >
+        Reload page
+      </button>
+    </div>
   );
 }
 
@@ -73,50 +67,110 @@ function RedirectProJobDetails() {
 function AdminIndexRedirect() {
   const { loaded, loading, hasPermission } = useAdminPermissions();
   if (!loaded || loading) {
-    return null;
+    return <Loader />;
   }
   const firstAccessiblePage = getAccessibleAdminPages(hasPermission)[0];
   if (firstAccessiblePage) {
     return <Navigate to={firstAccessiblePage.path} replace />;
   }
   return (
-    <div role="status" className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm">
+    <div
+      role="status"
+      className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-600 shadow-sm"
+    >
       No access assigned. Contact a Super Admin.
     </div>
   );
 }
 
-const ADMIN_PAGE_COMPONENTS = {
-  overview: <AdminOverviewPage />,
-  verifications: <VerificationsPage />,
-  users: <UsersAndOrgsPage />,
-  taxonomy: <TaxonomyPage />,
-  ai: <AiGovernancePage />,
-  "audit-logs": <AuditLogPage />,
-  admins: <AdminManagementPage />,
+// Pages used in more than one place
+const messages = page(() => import("@/features/messaging/MessagesPage.jsx"));
+const verification = page(
+  () => import("@/features/verification/pages/VerificationPage.jsx"),
+);
+const announcements = page(
+  () => import("@/features/announcements/pages/AnnouncementsPage.jsx"),
+);
+
+const ADMIN_PAGE_LOADERS = {
+  overview: () => import("@/features/admin/pages/AdminOverviewPage.jsx"),
+  verifications: () => import("@/features/admin/pages/VerificationsPage.jsx"),
+  users: () => import("@/features/admin/pages/UsersAndOrgsPage.jsx"),
+  taxonomy: () => import("@/features/admin/pages/TaxonomyPage.jsx"),
+  ai: () => import("@/features/admin/pages/AiGovernancePage.jsx"),
+  "audit-logs": () => import("@/features/admin/pages/AuditLogPage.jsx"),
+  admins: () => import("@/features/admin/pages/AdminManagementPage.jsx"),
+  announcements: () =>
+    import("@/features/announcements/pages/AnnouncementsPage.jsx"),
 };
+
+const adminRoute = ({ routePath, permission }) => ({
+  path: routePath,
+  lazy: async () => {
+    const { default: Page } = await ADMIN_PAGE_LOADERS[routePath]();
+    const props = routePath === "announcements" ? { admin: true } : {};
+    return {
+      Component: () => (
+        <PermissionGuard permission={permission} mode="route">
+          <Page {...props} />
+        </PermissionGuard>
+      ),
+    };
+  },
+});
 
 export const router = createBrowserRouter([
   {
     element: <RootLayout />,
+    errorElement: <ErrorPage />,
+    HydrateFallback: Loader,
     children: [
       {
         path: "/",
-        element: <LandingPage />,
+        lazy: page(() => import("@/features/landing/LandingPage.jsx")),
       },
       {
         element: <PublicLayout showFooter={false} />,
         children: [
-          { path: "/jobs", element: <JobDiscoveryPage /> },
-          { path: "/jobs/:id", element: <JobDetailsPage /> },
+          {
+            path: "/jobs",
+            lazy: page(
+              () =>
+                import("@/features/professional/pages/JobDiscoveryPage.jsx"),
+            ),
+          },
+          {
+            path: "/jobs/:id",
+            lazy: page(
+              () => import("@/features/professional/pages/JobDetailsPage.jsx"),
+            ),
+          },
         ],
       },
       {
         element: <PublicLayout />,
         children: [
-          { path: "/terms", element: <TermsPage /> },
-          { path: "/privacy", element: <PrivacyPage /> },
-          { path: "/help", element: <HelpPage /> },
+          {
+            path: "/terms",
+            lazy: page(() => import("@/features/public/pages/TermsPage.jsx")),
+          },
+          {
+            path: "/privacy",
+            lazy: page(() => import("@/features/public/pages/PrivacyPage.jsx")),
+          },
+          {
+            path: "/help",
+            lazy: page(() => import("@/features/public/pages/HelpPage.jsx")),
+          },
+        ],
+      },
+      {
+        element: <RoleGuard allowedRoles={["EMPLOYEE", "EMPLOYER", "ADMIN"]} />,
+        children: [
+          {
+            element: <PublicLayout />,
+            children: [{ path: "/announcements", lazy: announcements }],
+          },
         ],
       },
       { path: "/pro/jobs", element: <RedirectProJobs /> },
@@ -125,28 +179,84 @@ export const router = createBrowserRouter([
         // Shared by both pages, so the card stays put while the forms animate
         element: <AuthLayout />,
         children: [
-          { path: "/login", element: <LoginForm /> },
-          { path: "/register", element: <RegisterForm /> },
-          { path: "/forgot-password", element: <ForgotPasswordPage /> },
-          { path: "/reset-password/:token", element: <ResetPasswordPage /> },
+          {
+            path: "/login",
+            lazy: page(
+              () => import("@/features/auth/components/LoginForm.jsx"),
+            ),
+          },
+          {
+            path: "/register",
+            lazy: page(
+              () => import("@/features/auth/components/RegisterForm.jsx"),
+            ),
+          },
+          {
+            path: "/forgot-password",
+            lazy: page(
+              () => import("@/features/auth/pages/ForgotPasswordPage.jsx"),
+            ),
+          },
+          {
+            path: "/reset-password/:token",
+            lazy: page(
+              () => import("@/features/auth/pages/ResetPasswordPage.jsx"),
+            ),
+          },
         ],
       },
       {
         element: <RoleGuard allowedRoles={["EMPLOYEE"]} />,
         children: [
-          { path: "/pro/onboarding", element: <ProOnboardingPage /> },
-          { path: "/pro/messages", element: <MessagesPage /> },
+          {
+            path: "/pro/onboarding",
+            lazy: page(
+              () =>
+                import("@/features/verification/pages/ProOnboardingPage.jsx"),
+            ),
+          },
+          { path: "/pro/messages", lazy: messages },
           {
             path: "/pro",
             element: <AppShell />,
             children: [
               { index: true, element: <Navigate to="dashboard" replace /> },
-              { path: "dashboard", element: <ProDashboardPage /> },
-              { path: "profile", element: <ProProfile /> },
-              { path: "verification", element: <VerificationPage /> },
-              { path: "saved", element: <SavedJobsPage /> },
-              { path: "applications", element: <ApplicationsPage /> },
-              { path: "preferences", element: <PreferenceWizardPage /> },
+              {
+                path: "dashboard",
+                lazy: page(
+                  () =>
+                    import("@/features/professional/pages/ProDashboardPage.jsx"),
+                ),
+              },
+              {
+                path: "profile",
+                lazy: page(
+                  () => import("@/features/professional/pages/Profile"),
+                ),
+              },
+              { path: "verification", lazy: verification },
+              {
+                path: "saved",
+                lazy: page(
+                  () =>
+                    import("@/features/professional/pages/SavedJobsPage.jsx"),
+                ),
+              },
+              {
+                path: "applications",
+                lazy: page(
+                  () =>
+                    import("@/features/professional/pages/ApplicationsPage.jsx"),
+                ),
+              },
+              {
+                path: "preferences",
+                lazy: page(
+                  () =>
+                    import("@/features/professional/pages/PreferenceWizardPage.jsx"),
+                ),
+              },
+              { path: "announcements", lazy: announcements },
             ],
           },
         ],
@@ -154,22 +264,74 @@ export const router = createBrowserRouter([
       {
         element: <RoleGuard allowedRoles={["EMPLOYER"]} />,
         children: [
-          { path: "/employer/onboarding", element: <EmployerOnboardingPage /> },
-          { path: "/employer/messages", element: <MessagesPage /> },
+          {
+            path: "/employer/onboarding",
+            lazy: page(
+              () =>
+                import("@/features/verification/pages/EmployerOnboardingPage.jsx"),
+            ),
+          },
+          { path: "/employer/messages", lazy: messages },
           {
             path: "/employer",
             element: <EmployerLayout />,
             children: [
               { index: true, element: <Navigate to="dashboard" replace /> },
-              { path: "dashboard", element: <EmployerDashboardPage /> },
-              { path: "jobs", element: <ActiveJobsPage /> },
-              { path: "jobs/new", element: <PostJobPage /> },
-              { path: "jobs/:id/edit", element: <EditJobPage /> },
-              { path: "jobs/:id/applications", element: <JobApplicantsPage /> },
-              { path: "matches", element: <CandidateMatchingPage /> },
-              { path: "candidates/:id", element: <CandidateProfilePage /> },
-              { path: "verification", element: <VerificationPage /> },
-              { path: "profile", element: <EmployerProfilePage /> },
+              {
+                path: "dashboard",
+                lazy: page(
+                  () =>
+                    import("@/features/employer/pages/EmployerDashboardPage.jsx"),
+                ),
+              },
+              {
+                path: "jobs",
+                lazy: page(
+                  () => import("@/features/employer/pages/ActiveJobsPage.jsx"),
+                ),
+              },
+              {
+                path: "jobs/new",
+                lazy: page(
+                  () => import("@/features/employer/pages/PostJobPage.jsx"),
+                ),
+              },
+              {
+                path: "jobs/:id/edit",
+                lazy: page(
+                  () => import("@/features/employer/pages/EditJobPage.jsx"),
+                ),
+              },
+              {
+                path: "jobs/:id/applications",
+                lazy: page(
+                  () =>
+                    import("@/features/employer/pages/JobApplicantsPage.jsx"),
+                ),
+              },
+              {
+                path: "matches",
+                lazy: page(
+                  () =>
+                    import("@/features/employer/pages/CandidateMatchingPage.jsx"),
+                ),
+              },
+              {
+                path: "candidates/:id",
+                lazy: page(
+                  () =>
+                    import("@/features/employer/pages/CandidateProfilePage.jsx"),
+                ),
+              },
+              { path: "verification", lazy: verification },
+              {
+                path: "profile",
+                lazy: page(
+                  () =>
+                    import("@/features/employer/pages/EmployerProfilePage.jsx"),
+                ),
+              },
+              { path: "announcements", lazy: announcements },
             ],
           },
         ],
@@ -182,22 +344,12 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminIndexRedirect /> },
-              ...ADMIN_PAGES.map(({ routePath, permission }) => ({
-                path: routePath,
-                element: (
-                  <PermissionGuard permission={permission} mode="route">
-                    {ADMIN_PAGE_COMPONENTS[routePath]}
-                  </PermissionGuard>
-                ),
-              })),
+              ...ADMIN_PAGES.map(adminRoute),
             ],
           },
         ],
       },
-      {
-        path: "*",
-        element: <Navigate to="/" replace />,
-      },
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
 ]);

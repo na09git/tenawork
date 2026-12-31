@@ -14,12 +14,6 @@ const cloudinaryConfig = {
 };
 
 cloudinary.config(cloudinaryConfig);
-console.log("Cloudinary Configuration Check:", {
-  cloud_name: cloudinaryConfig.cloud_name,
-  api_key_exists: Boolean(cloudinaryConfig.api_key),
-  api_secret_exists: Boolean(cloudinaryConfig.api_secret),
-  api_secret_length: cloudinaryConfig.api_secret.length,
-});
 
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const ALLOWED_FORMATS = ["jpeg", "png", "webp"];

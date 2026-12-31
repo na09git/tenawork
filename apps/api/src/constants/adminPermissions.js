@@ -40,6 +40,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     "taxonomy:manage",
     "roles:manage",
     "audit:read",
+    "announcements:manage",
   ]),
 });
 

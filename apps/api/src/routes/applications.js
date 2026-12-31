@@ -5,10 +5,7 @@ const {
   getApplications,
   updateApplicationStatus,
 } = require("../controllers/applicationController");
-const {
-  requireAuth,
-  authorize,
-} = require("../middleware/auth.middleware");
+const { requireAuth, authorize } = require("../middleware/auth.middleware");
 const validate = require("../middleware/validate");
 
 const router = express.Router();

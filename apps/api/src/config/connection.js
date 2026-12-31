@@ -8,10 +8,6 @@ export const pool = new Pool({
   ssl: env.NODE_ENV === "production" ? { rejectUnauthorized: false } : false,
 });
 
-pool.on("connect", () => {
-  console.log("✅ PostgreSQL connected");
-});
-
 pool.on("error", (err) => {
   console.error("❌ PostgreSQL error:", err);
   process.exit(1);
