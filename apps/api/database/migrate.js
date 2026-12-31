@@ -2,26 +2,13 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { Client } = require("pg");
+const { buildPostgresConfig } = require("./connectionConfig");
 require("dotenv").config({ path: path.resolve(__dirname, "../.env") });
 
 const migrationsDir = path.join(__dirname, "migrations");
 const baselinePath = path.join(__dirname, "schema.sql");
 
-const clientConfig = process.env.DATABASE_URL
-  ? {
-      connectionString: process.env.DATABASE_URL,
-      ssl:
-        process.env.DB_SSL === "false"
-          ? false
-          : { rejectUnauthorized: false },
-    }
-  : {
-      host: process.env.DB_HOST,
-      port: process.env.DB_PORT,
-      database: process.env.DB_NAME,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-    };
+const clientConfig = buildPostgresConfig();
 
 const checksum = (contents) =>
   crypto.createHash("sha256").update(contents).digest("hex");
