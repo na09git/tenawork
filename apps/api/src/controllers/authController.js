@@ -372,8 +372,17 @@ const sendVerificationOtp = catchAsync(async (req, res, next) => {
   const code = crypto.randomInt(100000, 1000000).toString();
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
 
-  await User.setEmailVerificationOtp(user.id, code, expiresAt);
-  await sendVerificationEmail(user.email, code);
+  const issued = await User.setEmailVerificationOtp(user.id, code, expiresAt);
+  if (!issued) {
+    return next(new ApiError("Please wait before requesting another verification code", 429));
+  }
+
+  try {
+    await sendVerificationEmail(user.email, code);
+  } catch (error) {
+    await User.clearEmailVerificationOtp(user.id, code);
+    throw error;
+  }
 
   res.json({
     success: true,
@@ -397,11 +406,6 @@ const verifyEmail = catchAsync(async (req, res, next) => {
   }
 
   const cleanCode = String(req.body?.code || "").trim();
-  if (!/^\d{6}$/.test(cleanCode)) {
-    return next(
-      new ApiError("A valid 6-digit verification code is required", 400),
-    );
-  }
 
   const verifiedUser = await User.verifyEmailWithOtp(user.id, cleanCode);
   if (!verifiedUser) {

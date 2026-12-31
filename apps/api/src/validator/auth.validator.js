@@ -80,9 +80,10 @@ const forgotPasswordValidation = validate([
 
 const verifyEmailValidation = validate([
     body("code")
-        .trim()
-        .matches(/^\d{6}$/)
-        .withMessage("A valid 6-digit verification code is required"),
+        .isString()
+        .withMessage("A verification code is required")
+        .isLength({ min: 1, max: 128 })
+        .withMessage("A valid verification code is required"),
 ]);
 
 module.exports = {

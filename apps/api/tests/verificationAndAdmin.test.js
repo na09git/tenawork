@@ -63,6 +63,7 @@ test("Email OTP send & verify flow enforces auth, 6-digit code format, and updat
 
   let storedOtp = null;
   let isVerified = false;
+  let canIssueOtp = true;
 
   User.findById = async (id) => ({
     id,
@@ -72,7 +73,9 @@ test("Email OTP send & verify flow enforces auth, 6-digit code format, and updat
     is_email_verified: isVerified,
   });
   User.setEmailVerificationOtp = async (_id, code) => {
+    if (!canIssueOtp) return false;
     storedOtp = code;
+    return true;
   };
   User.verifyEmailWithOtp = async (_id, code) => {
     if (code !== storedOtp) return null;
@@ -100,6 +103,14 @@ test("Email OTP send & verify flow enforces auth, 6-digit code format, and updat
     });
     assert.equal(sendRes.status, 200);
     assert.match(storedOtp, /^\d{6}$/);
+
+    canIssueOtp = false;
+    const resendRes = await fetch(`${baseUrl}/auth/send-verification-otp`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(resendRes.status, 429);
+    canIssueOtp = true;
 
     const badFormatRes = await fetch(`${baseUrl}/auth/verify-email`, {
       method: "POST",

@@ -160,30 +160,94 @@ const updatePassword = async (
 // ---- Email verification OTP ----
 
 const setEmailVerificationOtp = async (userId, code, expiresAt) => {
-  await query(
+  const result = await query(
     `UPDATE users
      SET email_verification_code = $1,
          email_verification_expires = $2,
+         email_verification_attempts = 0,
+         email_verification_sent_at = NOW(),
          updated_at = NOW()
-     WHERE id = $3`,
+     WHERE id = $3
+       AND (
+         email_verification_sent_at IS NULL
+         OR email_verification_sent_at <= NOW() - INTERVAL '60 seconds'
+       )
+     RETURNING id`,
     [code, expiresAt, userId],
   );
+  return result.rows.length > 0;
 };
 
 const verifyEmailWithOtp = async (userId, code) => {
-  const result = await query(
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query(
+      `SELECT email_verification_code,
+              email_verification_expires > NOW() AS code_is_current,
+              email_verification_attempts
+       FROM users
+       WHERE id = $1
+       FOR UPDATE`,
+      [userId],
+    );
+    const row = current.rows[0];
+    if (!row || !row.email_verification_code || !row.code_is_current) {
+      await client.query("COMMIT");
+      return null;
+    }
+
+    if (row.email_verification_code === code) {
+      const result = await client.query(
+        `UPDATE users
+         SET is_email_verified = true,
+             email_verification_code = NULL,
+             email_verification_expires = NULL,
+             email_verification_attempts = 0,
+             updated_at = NOW()
+         WHERE id = $1
+         RETURNING ${PUBLIC_COLUMNS}`,
+        [userId],
+      );
+      await client.query("COMMIT");
+      return result.rows[0] || null;
+    }
+
+    await client.query(
+      `UPDATE users
+       SET email_verification_attempts = LEAST(email_verification_attempts + 1, 5),
+           email_verification_code = CASE
+             WHEN email_verification_attempts + 1 >= 5 THEN NULL
+             ELSE email_verification_code
+           END,
+           email_verification_expires = CASE
+             WHEN email_verification_attempts + 1 >= 5 THEN NULL
+             ELSE email_verification_expires
+           END,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [userId],
+    );
+    await client.query("COMMIT");
+    return null;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
+
+const clearEmailVerificationOtp = async (userId, code) => {
+  await query(
     `UPDATE users
-     SET is_email_verified = true,
-         email_verification_code = NULL,
+     SET email_verification_code = NULL,
          email_verification_expires = NULL,
+         email_verification_attempts = 0,
          updated_at = NOW()
-     WHERE id = $1
-       AND email_verification_code = $2
-       AND email_verification_expires > NOW()
-     RETURNING ${PUBLIC_COLUMNS}`,
+     WHERE id = $1 AND email_verification_code = $2`,
     [userId, code],
   );
-  return result.rows[0] || null;
 };
 
 const findAuthStatusById = async (userId) => {
@@ -634,4 +698,5 @@ module.exports = {
   updatePassword,
   setEmailVerificationOtp,
   verifyEmailWithOtp,
+  clearEmailVerificationOtp,
 };
