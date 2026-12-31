@@ -31,9 +31,9 @@ router.patch(
   authorize("EMPLOYER"),
   validate([
     body("status")
-      .isIn(["REVIEWING", "SHORTLISTED", "ACCEPTED", "REJECTED"])
+      .isIn(["REVIEWING", "SHORTLISTED", "ACCEPTED", "HIRED", "REJECTED"])
       .withMessage(
-        "status must be one of: REVIEWING, SHORTLISTED, ACCEPTED, REJECTED",
+        "status must be one of: REVIEWING, SHORTLISTED, ACCEPTED, HIRED, REJECTED",
       ),
   ]),
   updateApplicationStatus,

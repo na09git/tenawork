@@ -1,6 +1,7 @@
 export const ADMIN_PAGES = Object.freeze([
   { label: "Overview", path: "/admin/overview", routePath: "overview", permission: "overview:read" },
   { label: "Announcements", path: "/admin/announcements", routePath: "announcements", permission: "announcements:manage" },
+  { label: "Testimonials", path: "/admin/testimonials", routePath: "testimonials", permission: "testimonials:manage" },
   { label: "Verification queue", path: "/admin/verifications", routePath: "verifications", permission: "verifications:read" },
   { label: "Users & orgs", path: "/admin/users", routePath: "users", permission: "users:read" },
   { label: "Taxonomy", path: "/admin/taxonomy", routePath: "taxonomy", permission: "taxonomy:manage" },

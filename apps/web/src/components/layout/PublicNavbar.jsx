@@ -6,8 +6,6 @@ import { useAuthStore } from "@/store/useAuthStore";
 
 const NAV_LINKS = [
   { label: "Find Opportunities", to: "/jobs" },
-  { label: "Browse Hospitals", to: "/hospitals" },
-  { label: "AI Matching", href: "/#ai-matching" },
   { label: "About NTS", href: "/#about-nts" },
 ];
 

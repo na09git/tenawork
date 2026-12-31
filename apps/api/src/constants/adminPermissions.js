@@ -10,18 +10,21 @@ const ADMIN_ROLES = [
 const ROLE_PERMISSIONS = Object.freeze({
   credentialing_reviewer: Object.freeze([
     "overview:read",
+    "testimonials:manage",
     "verifications:read",
     "verifications:review",
     "verifications:documents",
   ]),
   support: Object.freeze([
     "overview:read",
+    "testimonials:manage",
     "users:read",
     "users:suspend",
     "impersonation:start",
   ]),
   ai_governance: Object.freeze([
     "overview:read",
+    "testimonials:manage",
     "ai:read",
     "ai:simulate",
     "ai:publish",
@@ -41,6 +44,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     "roles:manage",
     "audit:read",
     "announcements:manage",
+    "testimonials:manage",
   ]),
 });
 

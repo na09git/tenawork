@@ -102,6 +102,8 @@ const ADMIN_PAGE_LOADERS = {
   admins: () => import("@/features/admin/pages/AdminManagementPage.jsx"),
   announcements: () =>
     import("@/features/announcements/pages/AnnouncementsPage.jsx"),
+  testimonials: () =>
+    import("@/features/testimonials/pages/AdminTestimonialsPage.jsx"),
 };
 
 const adminRoute = ({ routePath, permission }) => ({

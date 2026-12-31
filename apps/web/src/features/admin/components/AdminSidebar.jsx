@@ -1,5 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
-import { Cpu, LayoutDashboard, Megaphone, ScrollText, ShieldAlert, ShieldCheck, Tags, Users, UserCog } from "lucide-react";
+import { Cpu, LayoutDashboard, Megaphone, MessageSquareQuote, ScrollText, ShieldAlert, ShieldCheck, Tags, Users, UserCog } from "lucide-react";
 import TenaWorkLogo from "@/assets/icons/TenaWorkLogo.jsx";
 import { useAdminPermissions } from "@/features/admin/hooks/useAdminPermissions.js";
 import { useAuthStore } from "@/store/useAuthStore.js";
@@ -21,6 +21,7 @@ const ADMIN_PAGE_ICONS = {
   "audit-logs": ScrollText,
   admins: UserCog,
   announcements: Megaphone,
+  testimonials: MessageSquareQuote,
 };
 
 export const ADMIN_LINKS = ADMIN_PAGES.map((page) => ({

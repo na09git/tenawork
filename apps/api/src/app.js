@@ -21,6 +21,7 @@ const notificationRoutes = require("./routes/notifications");
 const taxonomyRoutes = require("./routes/taxonomy");
 const searchRoutes = require("./routes/search");
 const announcementRoute = require("./routes/announcementRoutes");
+const testimonialRoute = require("./routes/testimonialRoutes");
 const ApiError = require("./utils/apiError");
 const errorHandler = require("./middleware/error.middleware");
 const { generalLimiter } = require("./middleware/rateLimit.middleware");
@@ -138,6 +139,7 @@ app.use(`/api/${version}/taxonomy`, taxonomyRoutes);
 app.use(`/api/${version}/search`, searchRoutes);
 app.use(`/api/${version}/stats`, statRoute);
 app.use(`/api/${version}/announcement`, announcementRoute);
+app.use(`/api/${version}/testimonials`, testimonialRoute);
 
 // 8. 404 Catch-All (Works in both Express 4 & Express 5 without wildcard syntax errors)
 app.use((req, res, next) => {
