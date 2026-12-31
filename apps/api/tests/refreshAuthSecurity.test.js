@@ -27,7 +27,11 @@ require.cache[dbPath] = {
 
 const User = require("../src/repositories/user.repository");
 const RefreshToken = require("../src/repositories/refreshToken.repository");
-const { getRefreshCookieOptions } = require("../src/utils/generateTokens");
+const {
+  getRefreshCookieOptions,
+  generateAccessToken,
+  generateRefreshToken,
+} = require("../src/utils/generateTokens");
 const app = require("../src/app");
 
 let server;
@@ -92,6 +96,7 @@ test("Cookie option helper applies Path, HttpOnly, SameSite, Secure, and Domain 
 test("Login sets httpOnly refresh cookie only (no JSON refreshToken), enforces Bearer-only auth, CSRF & Origin allowlist, and resilient logout", async () => {
   const origFindByEmail = User.findByEmail;
   const origFindById = User.findById;
+  const origFindAuthStatusById = User.findAuthStatusById;
   const origPurge = RefreshToken.purgeExpiredOrStale;
   const origCreateToken = RefreshToken.createToken;
   const origConsumeOrRotate = RefreshToken.consumeOrRotate;
@@ -121,6 +126,8 @@ test("Login sets httpOnly refresh cookie only (no JSON refreshToken), enforces B
           role: "EMPLOYEE",
         }
       : null;
+  User.findAuthStatusById = async (id) =>
+    id === "u-hard-1" ? { id, is_suspended: false } : null;
 
   RefreshToken.purgeExpiredOrStale = async () => {};
   RefreshToken.createToken = async (record) => {
@@ -255,9 +262,57 @@ test("Login sets httpOnly refresh cookie only (no JSON refreshToken), enforces B
     process.env.NODE_ENV = origNodeEnv;
     User.findByEmail = origFindByEmail;
     User.findById = origFindById;
+    User.findAuthStatusById = origFindAuthStatusById;
     RefreshToken.purgeExpiredOrStale = origPurge;
     RefreshToken.createToken = origCreateToken;
     RefreshToken.consumeOrRotate = origConsumeOrRotate;
     RefreshToken.revokeFamilyByToken = origRevokeByToken;
+  }
+});
+
+test("access and refresh tokens for a deleted user are rejected", async () => {
+  const origFindAuthStatusById = User.findAuthStatusById;
+  const origFindById = User.findById;
+  const origConsumeOrRotate = RefreshToken.consumeOrRotate;
+  let rotationAttempted = false;
+  const deletedUser = {
+    id: "deleted-user",
+    email: "deleted@tenawork.et",
+    role: "EMPLOYEE",
+  };
+
+  User.findAuthStatusById = async () => null;
+  User.findById = async () => null;
+  RefreshToken.consumeOrRotate = async () => {
+    rotationAttempted = true;
+    return { status: "rotated", newToken: "unexpected" };
+  };
+
+  try {
+    const accessToken = generateAccessToken(deletedUser);
+    const accessRes = await fetch(`${baseUrl}/auth/me`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    assert.equal(accessRes.status, 401);
+
+    const refreshToken = generateRefreshToken(deletedUser, {
+      jti: "deleted-user-refresh-jti",
+      familyId: "deleted-user-refresh-family",
+    });
+    const refreshRes = await fetch(`${baseUrl}/auth/refresh`, {
+      method: "POST",
+      headers: {
+        Origin: "http://localhost:5173",
+        "X-Requested-With": "tenawork-web",
+        Cookie: `tenawork_refresh=${refreshToken}`,
+      },
+    });
+    assert.equal(refreshRes.status, 401);
+    assert.equal(rotationAttempted, false);
+    assert.match(refreshRes.headers.getSetCookie().join(";"), /tenawork_refresh=;/);
+  } finally {
+    User.findAuthStatusById = origFindAuthStatusById;
+    User.findById = origFindById;
+    RefreshToken.consumeOrRotate = origConsumeOrRotate;
   }
 });

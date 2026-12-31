@@ -26,7 +26,9 @@ require.cache[dbPath] = {
 const EmployeeProfile = require("../src/repositories/employeeProfile.repository");
 const Match = require("../src/repositories/match.repository");
 const aiService = require("../src/services/aiClient");
+const User = require("../src/repositories/user.repository");
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const employeeToken = (id = "cand-1") =>
   jwt.sign({ id, email: `${id}@test.et`, role: "EMPLOYEE" }, process.env.JWT_SECRET);

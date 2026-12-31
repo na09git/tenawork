@@ -50,6 +50,7 @@ const User = require("../src/repositories/user.repository");
 const AuditLog = require("../src/repositories/auditLog.repository");
 const Verification = require("../src/repositories/verification.repository");
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const makeToken = (id, role = "ADMIN") =>
   jwt.sign({ id, email: `${id}@tenawork.et`, role }, process.env.JWT_SECRET);

@@ -27,6 +27,7 @@ const Conversation = require("../src/repositories/conversation.repository");
 const User = require("../src/repositories/user.repository");
 const Job = require("../src/repositories/job.repository");
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const makeToken = (id, role) =>
   jwt.sign({ id, email: `${id}@test.et`, role }, process.env.JWT_SECRET);

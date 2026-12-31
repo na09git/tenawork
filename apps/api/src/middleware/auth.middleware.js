@@ -24,6 +24,9 @@ const requireAuth = async (req, res, next) => {
   const userId = payload.id || payload.sub;
   try {
     const authStatus = await User.findAuthStatusById(userId);
+    if (!authStatus) {
+      return next(new ApiError("User no longer exists", 401));
+    }
     if (authStatus?.is_suspended === true) {
       return next(
         new ApiError(

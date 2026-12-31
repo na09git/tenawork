@@ -41,6 +41,7 @@ aiClient.matchEmployer = async (_desired, candidates) => ({
 });
 
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const employerToken = (id = "emp-1") =>
   jwt.sign({ id, email: `${id}@hospital.et`, role: "EMPLOYER" }, process.env.JWT_SECRET);

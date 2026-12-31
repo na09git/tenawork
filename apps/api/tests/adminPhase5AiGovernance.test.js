@@ -39,6 +39,7 @@ const EmployeeProfile = require("../src/repositories/employeeProfile.repository"
 const Match = require("../src/repositories/match.repository");
 const aiService = require("../src/services/aiClient");
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const makeToken = (id, role = "ADMIN") =>
   jwt.sign({ id, email: `${id}@tenawork.et`, role }, process.env.JWT_SECRET, {

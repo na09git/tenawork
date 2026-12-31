@@ -34,6 +34,7 @@ const EmployeeProfile = require("../src/repositories/employeeProfile.repository"
 const aiClient = require("../src/services/aiClient");
 const { VERIFICATION_UPLOAD_DIR } = require("../src/middleware/uploadVerification");
 const app = require("../src/app");
+User.findAuthStatusById = async (id) => ({ id, is_suspended: false });
 
 const makeToken = (id, role) =>
   jwt.sign({ id, email: `${id}@test.et`, role }, process.env.JWT_SECRET);
