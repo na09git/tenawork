@@ -6,7 +6,8 @@
   "scripts": {
     "start": "nodemon src/server.js",
     "start:prod": "node src/server.js",
-    "db:init": "psql -U postgres -d tenawork -f database/schema.sql",
+    "db:init": "node database/migrate.js",
+    "db:migrate": "node database/migrate.js",
     "db:seed": "psql -U postgres -d tenawork -f database/seed.sql"
   },
   "author": "Firagos",

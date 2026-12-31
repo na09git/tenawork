@@ -53,33 +53,38 @@ WHERE submitted_at IS NULL
   AND verification_status <> 'unverified';
 
 -- 4. Enforce Phase 2 verification state machine values
-ALTER TABLE employee_profiles
-  ADD CONSTRAINT chk_employee_verification_status
-  CHECK (
-    verification_status IN (
-      'unverified',
-      'submitted',
-      'in_review',
-      'approved',
-      'rejected',
-      'needs_more_info',
-      'expired'
-    )
-  );
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'chk_employee_verification_status'
+      AND conrelid = 'employee_profiles'::regclass
+  ) THEN
+    ALTER TABLE employee_profiles
+      ADD CONSTRAINT chk_employee_verification_status
+      CHECK (
+        verification_status IN (
+          'unverified', 'submitted', 'in_review', 'approved', 'rejected',
+          'needs_more_info', 'expired'
+        )
+      );
+  END IF;
 
-ALTER TABLE employer_profiles
-  ADD CONSTRAINT chk_employer_verification_status
-  CHECK (
-    verification_status IN (
-      'unverified',
-      'submitted',
-      'in_review',
-      'approved',
-      'rejected',
-      'needs_more_info',
-      'expired'
-    )
-  );
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'chk_employer_verification_status'
+      AND conrelid = 'employer_profiles'::regclass
+  ) THEN
+    ALTER TABLE employer_profiles
+      ADD CONSTRAINT chk_employer_verification_status
+      CHECK (
+        verification_status IN (
+          'unverified', 'submitted', 'in_review', 'approved', 'rejected',
+          'needs_more_info', 'expired'
+        )
+      );
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS idx_employee_verif_status_submitted
   ON employee_profiles(verification_status, submitted_at ASC);
